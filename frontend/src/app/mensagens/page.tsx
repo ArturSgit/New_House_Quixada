@@ -1,0 +1,88 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { io, Socket } from 'socket.io-client';
+import Navbar from '@/components/Navbar';
+import { api, brl, getToken, WS } from '@/lib/api';
+import { useUser } from '@/lib/useUser';
+
+export default function Mensagens() {
+  const { user } = useUser(['ESTUDANTE', 'PROPRIETARIO']);
+  const [convs, setConvs] = useState<any[]>([]);
+  const [active, setActive] = useState<any>(null);
+  const [msgs, setMsgs] = useState<any[]>([]);
+  const [text, setText] = useState('');
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const socket = useRef<Socket | null>(null);
+  const activeId = useRef<string | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const loadConvs = () => api('/conversations').then((c) => { setConvs(c); return c; });
+
+  useEffect(() => {
+    if (!user) return;
+    loadConvs().then((c) => {
+      const id = new URLSearchParams(window.location.search).get('c');
+      const found = c.find((x: any) => x.id === id);
+      if (found) open(found);
+    });
+    const s = io(WS, { auth: { token: getToken() } });
+    socket.current = s;
+    s.on('message:new', (m: any) => {
+      if (m.conversationId === activeId.current) {
+        setMsgs((p) => [...p, m]);
+        if (m.senderId !== user.id) api(`/conversations/${m.conversationId}/messages`); // marca como lida
+      }
+      loadConvs();
+    });
+    return () => { s.disconnect(); };
+  }, [user?.id]); // eslint-disable-line
+
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs]);
+
+  async function open(c: any) {
+    setActive(c); activeId.current = c.id;
+    setMsgs(await api(`/conversations/${c.id}/messages`));
+    loadConvs();
+  }
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim() || !active) return;
+    socket.current?.emit('message:send', { conversationId: active.id, texto: text });
+    setText('');
+  }
+  const list = convs.filter((c) => !onlyUnread || c.naoLidas > 0);
+
+  return (<>
+    <Navbar user={user} />
+    <div className="mx-auto mt-6 grid h-[760px] max-w-[1200px] grid-cols-[360px_1fr] overflow-hidden rounded-xl border border-line bg-surface">
+      <aside className="flex flex-col border-r border-line">
+        <div className="space-y-3 border-b border-line p-4">
+          <h1 className="font-semibold">Mensagens</h1>
+          <div className="flex gap-2"><span className={`chip ${!onlyUnread ? 'chip-on' : ''}`} onClick={() => setOnlyUnread(false)}>Todas</span><span className={`chip ${onlyUnread ? 'chip-on' : ''}`} onClick={() => setOnlyUnread(true)}>Não lidas</span></div>
+        </div>
+        <ul className="flex-1 overflow-y-auto">
+          {list.length === 0 && <li className="p-4 text-sm text-slate-400">Nenhuma conversa.</li>}
+          {list.map((c) => (
+            <li key={c.id} onClick={() => open(c)} className={`cursor-pointer border-b border-line p-4 hover:bg-line/30 ${active?.id === c.id ? 'bg-line/40' : ''}`}>
+              <div className="flex justify-between"><b className="text-sm">{c.outro}</b>{c.naoLidas > 0 && <span className="badge bg-primary">{c.naoLidas}</span>}</div>
+              <div className="text-xs text-primary">{c.imovel}</div>
+              <div className="truncate text-xs text-slate-400">{c.ultima}</div>
+            </li>))}
+        </ul>
+      </aside>
+      <section className="flex flex-col">
+        {!active ? <div className="grid flex-1 place-items-center text-slate-500">Selecione uma conversa</div> : (<>
+          <div className="flex items-center justify-between border-b border-line p-4">
+            <div><b>{active.outro}</b><div className="text-xs text-slate-400">{active.imovel} · {brl(active.valor)}/mês</div></div>
+            <a href={`/imoveis/${active.roomId}`} className="btn-ghost">Ver Anúncio</a>
+          </div>
+          <div className="flex-1 space-y-2 overflow-y-auto p-4">
+            {msgs.map((m) => <div key={m.id} className={`flex ${m.senderId === user.id ? 'justify-end' : ''}`}><p className={`max-w-[70%] rounded-2xl px-4 py-2 text-sm ${m.senderId === user.id ? 'bg-primary' : 'bg-line'}`}>{m.texto}</p></div>)}
+            <div ref={bottom} />
+          </div>
+          <form onSubmit={send} className="flex gap-2 border-t border-line p-4"><input className="input" placeholder="Escreva sua mensagem..." value={text} onChange={(e) => setText(e.target.value)} /><button className="btn-primary">Enviar</button></form>
+        </>)}
+      </section>
+    </div>
+  </>);
+}

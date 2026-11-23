@@ -1,0 +1,65 @@
+# NewHouse Quixadá
+
+Plataforma web de moradia universitária (UFC/UECE – Quixadá), conforme a SRS v3.0 (sem módulo de contratos/vistoria) e o documento de Arquitetura.
+
+**Stack:** Next.js 14 (React + TypeScript + Tailwind) · NestJS · PostgreSQL + PostGIS · Socket.io · JWT + Argon2id · Redis (infra pronta, cache ainda não ligado)
+
+```
+backend/    API NestJS (módulos: auth, uploads, properties, favorites, visits, messages, stays/reviews, admin)
+frontend/   Next.js (telas desktop 1440px; layout fluido para virar responsivo)
+docs/       GITHUB.md (tutorial de configuração do GitHub)
+.github/    CI (build) e template de Pull Request
+```
+
+## Rodando localmente
+```bash
+# 1. Banco (PostgreSQL + PostGIS) e Redis
+docker compose up -d
+
+# 2. Backend
+cd backend
+cp .env.example .env        # ajuste JWT_SECRET
+npm install
+npm run dev                 # http://localhost:3001/api
+
+# 3. Frontend (outro terminal)
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev                 # http://localhost:3000
+```
+O TypeORM cria as tabelas automaticamente em desenvolvimento (`synchronize`).
+
+### Criando o primeiro administrador
+Cadastre-se normalmente como estudante e promova a conta:
+```bash
+docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"statusVerificacao\"='VERIFICADO' WHERE email='seu@email.com';"
+```
+
+### Fluxo para testar ponta a ponta
+1. Cadastre um proprietário → como admin, aprove o cadastro (aba *Validação de Cadastros*).
+2. Proprietário cria um imóvel (4 grupos de fotos) → admin aprova em *Aprovação de Anúncios*.
+3. Cadastre um estudante → busque no catálogo, favorite, converse, agende visita, denuncie.
+
+## Mapa requisitos → código
+| Requisito | Onde |
+|---|---|
+| RF001/RF002/RF022 cadastro e validação de documentos | `auth`, `uploads`, `admin`, `/cadastro`, `/admin` |
+| RF003 login e-mail/senha · RF004 Google | `auth` (Google: TODO) |
+| RF005 perfil de convivência | `PATCH /auth/me`, cadastro etapa 3 |
+| RF006/RF007/RF008/RF009 anúncios | `properties`, `/proprietario/*` |
+| RF010/RF011/RF012 busca (preço, raio PostGIS, estilo) | `GET /rooms`, `/catalogo` |
+| RF013 favoritos e comparação | `favorites`, `/favoritos` |
+| RF014 chat · RF015 visitas | `messages` (Socket.io), `visits` |
+| RF019/RF020 avaliações | `stays` (registro de moradia sem contrato) |
+| RF021/RF023/RF024 denúncia e moderação | `admin`, `/admin` |
+
+## Pendências conhecidas
+- Login com Google (RF004), e-mails transacionais (RF001/RF002/RF024) e lembretes de visita (RF015).
+- Tela do estudante para avaliar o imóvel (RF019): endpoint pronto (`POST /reviews/imovel`).
+- Cache Redis nas buscas (RNF003) e migração das fotos/documentos para S3.
+- Coordenadas dos campi em `properties.module.ts` são aproximadas — ajuste.
+- Trocar `synchronize` por migrations antes de produção; guardar o JWT em cookie httpOnly.
+- Layout responsivo (RNF002): as telas foram feitas para desktop; adicionar breakpoints `md:`/`sm:` do Tailwind depois.
+
+Veja `docs/GITHUB.md` para configurar o repositório e o fluxo de trabalho da equipe.
