@@ -5,6 +5,8 @@ dist/
 .env.*
 !.env.example
 uploads/
+!backend/src/uploads/
+!backend/src/uploads/**
 *.log
 .DS_Store
 .vscode/

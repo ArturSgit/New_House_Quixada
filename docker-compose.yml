@@ -6,9 +6,11 @@ services:
       POSTGRES_PASSWORD: newhouse
       POSTGRES_DB: newhouse
     ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/10-postgis.sql:ro
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["6380:6379"]
 volumes:
   pgdata:

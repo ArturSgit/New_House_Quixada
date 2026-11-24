@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, Patch, Post,
+import { BadRequestException, Body, Controller, Get, Injectable, Module, NotFoundException, Param, Patch, Post,
   Query, UseGuards } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -27,11 +27,18 @@ export class AdminService {
   }
 
   // RF022
-  pendingUsers() {
-    return this.users.find({ where: { statusVerificacao: 'EM_ANALISE', banido: false },
-      select: ['id', 'nome', 'email', 'role', 'universidade', 'matricula', 'createdAt'] });
+  async pendingUsers() {
+    const users = await this.users.find({ where: { statusVerificacao: 'EM_ANALISE', banido: false },
+      select: ['id', 'nome', 'email', 'role', 'universidade', 'matricula', 'documentoArquivo', 'createdAt'] });
+    return users.map(({ documentoArquivo, ...user }) => ({ ...user, documentoEnviado: Boolean(documentoArquivo) }));
   }
-  async verify(id: string) { await this.users.update(id, { statusVerificacao: 'VERIFICADO', motivoRecusa: null }); return { ok: true }; }
+  async verify(id: string) {
+    const user = await this.users.findOneBy({ id });
+    if (!user) throw new NotFoundException();
+    if (!user.documentoArquivo) throw new BadRequestException('O usuário ainda não enviou o documento de validação');
+    await this.users.update(id, { statusVerificacao: 'VERIFICADO', motivoRecusa: null });
+    return { ok: true };
+  }
   async reject(id: string, motivo?: string) {
     // TODO: enviar e-mail com motivo e link de reenvio
     await this.users.update(id, { statusVerificacao: 'PENDENTE_CORRECAO', motivoRecusa: motivo ?? 'Documento inválido' });
