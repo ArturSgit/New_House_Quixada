@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { IsString } from 'class-validator';
 import { Conversation, Message, Room } from '../entities';
 import { AuthGuard, CurrentUser, Roles } from '../common/auth';
+import { getFrontendOriginPolicy } from '../common/frontend-origins';
 
 class StartDto { @IsString() roomId: string; }
 
@@ -69,7 +70,7 @@ export class MessagesService {
   }
 }
 
-@WebSocketGateway({ cors: { origin: process.env.FRONTEND_URL ?? 'http://localhost:3000' } })
+@WebSocketGateway({ cors: { origin: getFrontendOriginPolicy() } })
 export class ChatGateway implements OnGatewayConnection {
   @WebSocketServer() server: Server;
   constructor(private jwt: JwtService, private svc: MessagesService) {}

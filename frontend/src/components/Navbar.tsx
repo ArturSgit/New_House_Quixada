@@ -4,9 +4,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { clearToken } from '@/lib/api';
 
 const LINKS: Record<string, [string, string][]> = {
-  ESTUDANTE: [['Catálogo', '/catalogo'], ['Favoritos', '/favoritos'], ['Mensagens', '/mensagens']],
-  PROPRIETARIO: [['Dashboard', '/proprietario'], ['Criar Anúncio', '/proprietario/novo'], ['Mensagens', '/mensagens']],
-  ADMIN: [['Moderação', '/admin']],
+  ESTUDANTE: [['Catálogo', '/catalogo'], ['Favoritos', '/favoritos'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
+  PROPRIETARIO: [['Dashboard', '/proprietario'], ['Criar Anúncio', '/proprietario/novo'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
+  ADMIN: [['Moderação', '/admin'], ['Minha conta', '/conta']],
 };
 
 export default function Navbar({ user }: { user: any }) {

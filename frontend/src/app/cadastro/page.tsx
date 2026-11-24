@@ -24,8 +24,16 @@ export default function Cadastro() {
 
   function next() {
     setErr('');
-    if (step === 1 && (!f.nome || !f.email || !strong)) return setErr('Preencha nome, e-mail e uma senha com 8+ caracteres, letras e números.');
-    if (step === 2 && !file) return setErr('Anexe o documento solicitado.');
+    if (step === 1) {
+      if (!/^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(f.nome.trim()) || f.nome.trim().length > 100)
+        return setErr('Informe um nome com até 100 caracteres, usando letras, espaços, hífens ou apóstrofos.');
+      if (!f.email || !strong) return setErr('Preencha o e-mail e uma senha com 8+ caracteres, letras e números.');
+      if (f.cpf && !/^\d{11}$/.test(f.cpf)) return setErr('O CPF deve conter 11 dígitos.');
+      if (f.telefone && !/^\d{10,11}$/.test(f.telefone)) return setErr('O telefone deve conter 10 ou 11 dígitos.');
+    }
+    if (step === 2 && !isStudent && !file) return setErr('Anexe o documento solicitado.');
+    if (step === 2 && isStudent && f.matricula && !/^\d{1,6}$/.test(f.matricula))
+      return setErr('A matrícula deve conter no máximo 6 dígitos.');
     if (step < last) setStep(step + 1); else finish();
   }
 
@@ -33,7 +41,14 @@ export default function Cadastro() {
     if (!lgpd && isStudent) return setErr('É necessário aceitar os Termos de Uso e a Política de Privacidade.');
     setBusy(true);
     try {
-      const { token, user } = await api('/auth/register', { json: { ...f, universidade: isStudent ? f.universidade : undefined, matricula: isStudent ? f.matricula : undefined } });
+      const { token, user } = await api('/auth/register', { json: {
+        ...f,
+        nome: f.nome.trim(),
+        cpf: f.cpf || undefined,
+        telefone: f.telefone || undefined,
+        universidade: isStudent ? f.universidade : undefined,
+        matricula: isStudent ? f.matricula || undefined : undefined,
+      } });
       setToken(token);
       if (file) await upload('/uploads/documento', file);
       router.push(HOME[user.role]);
@@ -53,9 +68,9 @@ export default function Cadastro() {
               <button key={v} onClick={() => set('role', v)} className={`rounded-xl border-2 p-4 text-left ${f.role === v ? 'border-primary' : 'border-line'}`}>{l}</button>))}
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div><label className="label">Nome Completo</label><input className="input" value={f.nome} onChange={(e) => set('nome', e.target.value)} /></div>
-            <div><label className="label">CPF</label><input className="input" value={f.cpf} onChange={(e) => set('cpf', e.target.value)} /></div>
-            <div><label className="label">Telefone (WhatsApp)</label><input className="input" value={f.telefone} onChange={(e) => set('telefone', e.target.value)} /></div>
+            <div><label className="label">Nome Completo</label><input className="input" maxLength={100} value={f.nome} onChange={(e) => set('nome', e.target.value.replace(/[^\p{L} '-]/gu, ''))} /></div>
+            <div><label className="label">CPF</label><input className="input" inputMode="numeric" maxLength={11} value={f.cpf} onChange={(e) => set('cpf', e.target.value.replace(/\D/g, '').slice(0, 11))} /></div>
+            <div><label className="label">Telefone (WhatsApp)</label><input className="input" inputMode="numeric" maxLength={11} value={f.telefone} onChange={(e) => set('telefone', e.target.value.replace(/\D/g, '').slice(0, 11))} /></div>
             <div><label className="label">E-mail</label><input type="email" className="input" value={f.email} onChange={(e) => set('email', e.target.value)} /></div>
             <div className="col-span-2"><label className="label">Criar Senha</label><input type="password" className="input" value={f.senha} onChange={(e) => set('senha', e.target.value)} />
               <p className={`mt-1 text-xs ${strong ? 'text-ok' : 'text-slate-500'}`}>{strong ? 'Senha forte' : 'Mínimo 8 caracteres, com letras e números'}</p></div>
@@ -65,13 +80,14 @@ export default function Cadastro() {
         {step === 2 && (<div className="space-y-4">
           {isStudent && (<div className="grid grid-cols-3 gap-4">
             <div><label className="label">Universidade</label><select className="input" value={f.universidade} onChange={(e) => set('universidade', e.target.value)}><option>UFC - Campus Quixadá</option><option>UECE - FECLESC</option><option>IFCE</option><option>Unicatólica</option></select></div>
-            <div><label className="label">Número de Matrícula</label><input className="input" value={f.matricula} onChange={(e) => set('matricula', e.target.value)} /></div>
+            <div><label className="label">Número de Matrícula</label><input className="input" inputMode="numeric" maxLength={6} value={f.matricula} onChange={(e) => set('matricula', e.target.value.replace(/\D/g, '').slice(0, 6))} /></div>
             <div><label className="label">Semestre de Ingresso</label><input className="input" placeholder="2026.1" value={f.semestreIngresso} onChange={(e) => set('semestreIngresso', e.target.value)} /></div>
           </div>)}
           <label className="grid h-40 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-sm text-slate-400">
             <input type="file" accept=".pdf,image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            {file ? <span className="badge bg-primary/20 text-primary">{file.name}</span> : isStudent ? 'Anexar Declaração de Matrícula ou Atestado de Vínculo (PDF/Imagem)' : 'Anexar documento oficial com foto (PDF/Imagem)'}
+            {file ? <span className="badge bg-primary/20 text-primary">{file.name}</span> : isStudent ? 'Declaração de matrícula ou atestado de vínculo (opcional por enquanto)' : 'Anexar documento oficial com foto (PDF/Imagem)'}
           </label>
+          {isStudent && <p className="text-xs text-slate-500">Você poderá enviar a declaração depois, em Minha conta.</p>}
           <p className="text-xs text-slate-500">Sua conta ficará "Em Análise" até a validação pela equipe.</p>
         </div>)}
 

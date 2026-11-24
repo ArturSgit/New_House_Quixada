@@ -12,23 +12,29 @@ docs/       GITHUB.md (tutorial de configuração do GitHub)
 ```
 
 ## Rodando localmente
+Requisitos: Node.js 20+ e Docker Compose. O backend usa PostGIS local; o Redis fica disponível em `localhost:6380` (a porta interna continua `6379`) e ainda não é necessário para iniciar a aplicação. Os arquivos enviados são salvos em `backend/uploads/`.
+
 ```bash
-# 1. Banco (PostgreSQL + PostGIS) e Redis
+# 1. Configure os ambientes locais (não versionados)
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+# Edite backend/.env e defina JWT_SECRET com uma chave aleatória longa.
+
+# 2. Banco (PostgreSQL + PostGIS) e Redis
 docker compose up -d
 
-# 2. Backend
+# 3. Backend
 cd backend
-cp .env.example .env        # ajuste JWT_SECRET
-npm install
+npm ci
 npm run dev                 # http://localhost:3001/api
 
-# 3. Frontend (outro terminal)
+# 4. Frontend (outro terminal)
 cd frontend
-cp .env.example .env.local
-npm install
+npm ci
 npm run dev                 # http://localhost:3000
 ```
-O TypeORM cria as tabelas automaticamente em desenvolvimento (`synchronize`).
+Se a porta `3000` estiver ocupada, o Next.js pode iniciar em outra porta. Em desenvolvimento, a API aceita origens de `localhost` em qualquer porta; em produção, configure `FRONTEND_URL` com as origens permitidas separadas por vírgula.
+O TypeORM cria as tabelas automaticamente em desenvolvimento (`synchronize`). O Redis sobe pelo Compose, mas ainda não é necessário para iniciar a aplicação.
 
 ### Criando o primeiro administrador
 Cadastre-se normalmente como estudante e promova a conta:
