@@ -67,11 +67,14 @@ export class AuthService {
     return { token: await this.token(user), user: safe(user) };
   }
 
-  async me(id: string) { return safe(await this.users.findOneByOrFail({ id })); }
+  async me(id: string) {
+    const user = await this.users.findOneByOrFail({ id });
+    return { ...safe(user), token: await this.token(user) };
+  }
 
   async updateProfile(id: string, dto: ProfileDto) {
     await this.users.update(id, dto); // RF005
-    return this.me(id);
+    return safe(await this.users.findOneByOrFail({ id }));
   }
 }
 
