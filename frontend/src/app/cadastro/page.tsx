@@ -31,7 +31,6 @@ export default function Cadastro() {
       if (f.cpf && !/^\d{11}$/.test(f.cpf)) return setErr('O CPF deve conter 11 dígitos.');
       if (f.telefone && !/^\d{10,11}$/.test(f.telefone)) return setErr('O telefone deve conter 10 ou 11 dígitos.');
     }
-    if (step === 2 && !isStudent && !file) return setErr('Anexe o documento solicitado.');
     if (step === 2 && isStudent && f.matricula && !/^\d{1,6}$/.test(f.matricula))
       return setErr('A matrícula deve conter no máximo 6 dígitos.');
     if (step < last) setStep(step + 1); else finish();
@@ -55,7 +54,7 @@ export default function Cadastro() {
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 
-  const steps = ['Dados Pessoais', isStudent ? 'Vínculo Acadêmico' : 'Documento', ...(isStudent ? ['Estilo de Vida'] : [])];
+  const steps = ['Dados Pessoais', isStudent ? 'Vínculo Acadêmico' : 'Documento (opcional)', ...(isStudent ? ['Estilo de Vida'] : [])];
   return (
     <main className="grid min-h-screen place-items-center py-10">
       <div className="card w-[720px] space-y-6">
@@ -85,9 +84,9 @@ export default function Cadastro() {
           </div>)}
           <label className="grid h-40 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-sm text-slate-400">
             <input type="file" accept=".pdf,image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            {file ? <span className="badge bg-primary/20 text-primary">{file.name}</span> : isStudent ? 'Declaração de matrícula ou atestado de vínculo (opcional por enquanto)' : 'Anexar documento oficial com foto (PDF/Imagem)'}
+            {file ? <span className="badge bg-primary/20 text-primary">{file.name}</span> : isStudent ? 'Declaração de matrícula ou atestado de vínculo (opcional)' : 'Documento oficial com foto (opcional)'}
           </label>
-          {isStudent && <p className="text-xs text-slate-500">Você poderá enviar a declaração depois, em Minha conta.</p>}
+          <p className="text-xs text-slate-500">Você pode enviar o documento agora ou anexá-lo depois, em Minha conta.</p>
           <p className="text-xs text-slate-500">Sua conta ficará "Em Análise" até a validação pela equipe.</p>
         </div>)}
 

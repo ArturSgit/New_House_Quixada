@@ -14,6 +14,7 @@ export class User {
   @Column({ nullable: true }) cpf: string;
   @Column({ nullable: true }) telefone: string;
   @Column({ unique: true }) email: string;
+  @Column({ nullable: true }) fotoPerfil: string;
   @Column() senhaHash: string;
   @Column({ default: 'ESTUDANTE' }) role: Role;
   // RF001/RF002/RF022: EM_ANALISE | VERIFICADO | PENDENTE_CORRECAO

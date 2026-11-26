@@ -48,9 +48,32 @@ const uploadOptions = (folder: 'public' | 'private') => ({
   },
 });
 
+const imageUploadOptions = () => ({
+  ...uploadOptions('public'),
+  fileFilter: (_req, file, callback) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      callback(new BadRequestException('Envie uma imagem JPG, PNG ou WEBP'), false);
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+const publicFileUrl = (filename: string) => {
+  const apiUrl = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
+  return `${apiUrl}/files/${filename}`;
+};
+
 @Injectable()
 export class UploadsService {
   constructor(@InjectRepository(User) private users: Repository<User>) {}
+
+  async saveAvatar(userId: string, file: Express.Multer.File) {
+    const url = publicFileUrl(file.filename);
+    const result = await this.users.update(userId, { fotoPerfil: url });
+    if (!result.affected) throw new NotFoundException('Conta não encontrada');
+    return { url };
+  }
 
   async saveDocument(userId: string, file: Express.Multer.File) {
     await this.users.update(userId, { documentoArquivo: file.filename });
@@ -88,20 +111,18 @@ export class UploadsController {
   @UseGuards(AuthGuard)
   @Roles('PROPRIETARIO')
   @Post('foto')
-  @UseInterceptors(FileInterceptor('file', {
-    ...uploadOptions('public'),
-    fileFilter: (_req, file, callback) => {
-      if (!file.mimetype.startsWith('image/') || !EXTENSIONS[file.mimetype] || file.mimetype === 'application/pdf') {
-        callback(new BadRequestException('Envie uma imagem JPG, PNG ou WEBP'), false);
-        return;
-      }
-      callback(null, true);
-    },
-  }))
+  @UseInterceptors(FileInterceptor('file', imageUploadOptions()))
   savePhoto(@UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException('Selecione uma imagem válida');
-    const apiUrl = (process.env.API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
-    return { url: `${apiUrl}/files/${file.filename}` };
+    return { url: publicFileUrl(file.filename) };
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('avatar')
+  @UseInterceptors(FileInterceptor('file', imageUploadOptions()))
+  async saveAvatar(@CurrentUser() user: { sub: string }, @UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('Selecione uma imagem válida');
+    return this.uploads.saveAvatar(user.sub, file);
   }
 
   @UseGuards(AuthGuard)

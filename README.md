@@ -50,9 +50,9 @@ docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"
 ## Mapa requisitos → código
 | Requisito | Onde |
 |---|---|
-| RF001/RF002/RF022 cadastro e validação de documentos | `auth`, `uploads`, `admin`, `/cadastro`, `/admin` |
+| RF001/RF002/RF022 cadastro e validação de documentos | `auth`, `uploads`, `admin`, `/cadastro`, `/conta`, `/admin` |
 | RF003 login e-mail/senha · RF004 Google | `auth` (Google: TODO) |
-| RF005 perfil de convivência | `PATCH /auth/me`, cadastro etapa 3 |
+| RF005 perfil de convivência e conta | `PATCH /auth/me`, cadastro etapa 3, `/conta` e upload de foto |
 | RF006/RF007/RF008/RF009 anúncios | `properties`, `/proprietario/*` |
 | RF010/RF011/RF012 busca (preço, raio PostGIS, estilo) | `GET /rooms`, `/catalogo` |
 | RF013 favoritos e comparação | `favorites`, `/favoritos` |
