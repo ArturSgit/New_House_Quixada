@@ -7,10 +7,11 @@ import { IsArray, IsBoolean, IsIn, IsNumber, IsObject, IsOptional, IsString, Max
 import { Property, Review, Room, User } from '../entities';
 import { AuthGuard, CurrentUser, Roles } from '../common/auth';
 
-// Coordenadas aproximadas — AJUSTE com as coordenadas reais dos campi.
-const CAMPI: Record<string, { lat: number; lng: number }> = {
-  UFC: { lat: -4.9707, lng: -39.0150 },
-  UECE: { lat: -4.9690, lng: -39.0180 },
+type CampusFilter = 'UECE' | 'UFC';
+type DistanceBand = 'ATE_1KM' | '1_A_3KM' | '3_A_5KM' | 'ACIMA_5KM';
+const CAMPI: Record<CampusFilter, { lat: number; lng: number }> = {
+  UECE: { lat: -4.9681078, lng: -39.0245669 },
+  UFC: { lat: -4.980084, lng: -39.0564813 },
 };
 const AMBIENTES = ['quarto', 'banheiro', 'fachada', 'areasComuns'];
 const QUIXADA_AREA = {
@@ -89,14 +90,24 @@ function requestNominatim(url: URL) {
   return request;
 }
 
+type ContaInclusaFilter = 'ENERGIA' | 'INTERNET' | 'AGUA' | 'GAS' | 'TODOS';
+const CONTA_INCLUSA_PATTERNS: Record<Exclude<ContaInclusaFilter, 'TODOS'>, string> = {
+  ENERGIA: '%Energia%',
+  INTERNET: '%Internet%',
+  AGUA: '%Água%',
+  GAS: '%Gás%',
+};
+
 class SearchDto {
-  @IsOptional() @IsString() campus?: string;
+  @IsOptional() @IsIn(['UECE', 'UFC']) campus?: CampusFilter;
   @IsOptional() @Type(() => Number) @IsNumber() raioKm?: number; // 1 | 3 | 5 (RF011)
+  @IsOptional() @IsIn(['ATE_1KM', '1_A_3KM', '3_A_5KM', 'ACIMA_5KM']) faixaDistancia?: DistanceBand;
   @IsOptional() @Type(() => Number) @IsNumber() maxPreco?: number; // RF010
   @IsOptional() @IsString() @MaxLength(100) bairro?: string;
   @IsOptional() @Type(() => Number) @IsNumber() latitude?: number;
   @IsOptional() @Type(() => Number) @IsNumber() longitude?: number;
   @IsOptional() @IsString() contasInclusas?: string; // 'true'
+  @IsOptional() @IsIn(['ENERGIA', 'INTERNET', 'AGUA', 'GAS', 'TODOS']) contaInclusa?: ContaInclusaFilter;
   @IsOptional() @IsString() tags?: string; // RF012 (csv)
   @IsOptional() @IsString() estilo?: string; // perfil do estudante (csv) p/ % de compatibilidade
 }
@@ -180,11 +191,13 @@ export class PropertiesService {
   }
 
   async search(q: SearchDto) {
-    const campus = q.campus ? CAMPI[q.campus] ?? CAMPI.UFC : undefined;
-    const location = q.latitude != null && q.longitude != null
+    const campus = q.campus ? CAMPI[q.campus] : undefined;
+    const mapLocation = q.latitude != null && q.longitude != null
       ? { lat: q.latitude, lng: q.longitude }
-      : campus;
+      : undefined;
+    const location = mapLocation ?? campus;
     const dist = 'ST_DistanceSphere(ST_MakePoint(p.longitude, p.latitude), ST_MakePoint(:lng, :lat))';
+    const campusDist = 'ST_DistanceSphere(ST_MakePoint(p.longitude, p.latitude), ST_MakePoint(:campusLng, :campusLat))';
     const qb = this.rooms.createQueryBuilder('r')
       .innerJoinAndSelect('r.property', 'p')
       .leftJoinAndSelect('p.owner', 'o')
@@ -195,9 +208,34 @@ export class PropertiesService {
       qb.addSelect(dist, 'dist').setParameters({ lng: location.lng, lat: location.lat });
     }
     if (q.raioKm && location) qb.andWhere(`${dist} <= :raio`, { raio: q.raioKm * 1000 });
+    if (q.faixaDistancia && !campus) throw new BadRequestException('Selecione uma universidade para filtrar por distância.');
+    if (q.faixaDistancia && campus) {
+      const campusParams = { campusLng: campus.lng, campusLat: campus.lat };
+      switch (q.faixaDistancia) {
+        case 'ATE_1KM':
+          qb.andWhere(`${campusDist} <= 1000`, campusParams);
+          break;
+        case '1_A_3KM':
+          qb.andWhere(`${campusDist} > 1000 AND ${campusDist} <= 3000`, campusParams);
+          break;
+        case '3_A_5KM':
+          qb.andWhere(`${campusDist} > 3000 AND ${campusDist} <= 5000`, campusParams);
+          break;
+        case 'ACIMA_5KM':
+          qb.andWhere(`${campusDist} > 5000`, campusParams);
+          break;
+      }
+    }
     if (q.maxPreco) qb.andWhere('r.valorMensal <= :max', { max: q.maxPreco });
     if (q.bairro?.trim()) qb.andWhere('(p.bairro ILIKE :locality OR p.endereco ILIKE :locality)', { locality: `%${q.bairro.trim()}%` });
     if (q.contasInclusas === 'true') qb.andWhere("p.contasInclusas IS NOT NULL AND p.contasInclusas <> ''");
+    if (q.contaInclusa === 'TODOS') {
+      Object.entries(CONTA_INCLUSA_PATTERNS).forEach(([key, pattern]) => {
+        qb.andWhere(`p.contasInclusas ILIKE :conta_${key}`, { [`conta_${key}`]: pattern });
+      });
+    } else if (q.contaInclusa) {
+      qb.andWhere('p.contasInclusas ILIKE :contaInclusa', { contaInclusa: CONTA_INCLUSA_PATTERNS[q.contaInclusa] });
+    }
     (q.tags?.split(',').filter(Boolean) ?? []).forEach((t, i) => qb.andWhere(`p.tags LIKE :t${i}`, { [`t${i}`]: `%${t}%` }));
     qb.orderBy(location ? 'dist' : 'r.createdAt', location ? 'ASC' : 'DESC').limit(50);
     const { entities, raw } = await qb.getRawAndEntities();

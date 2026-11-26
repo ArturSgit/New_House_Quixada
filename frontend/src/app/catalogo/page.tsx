@@ -8,10 +8,23 @@ import { LocationResult } from '@/lib/locations';
 import { useUser } from '@/lib/useUser';
 
 const TAGS = ['Casa Silenciosa', 'Aceita Pets', 'Ambiente de Estudo', 'República Festiva'];
+const DISTANCE_BANDS = [
+  { value: 'ATE_1KM', label: 'Até 1 km' },
+  { value: '1_A_3KM', label: 'Mais de 1 até 3 km' },
+  { value: '3_A_5KM', label: 'Mais de 3 até 5 km' },
+  { value: 'ACIMA_5KM', label: 'Acima de 5 km' },
+];
+const CONTA_OPTIONS = [
+  { value: 'ENERGIA', label: 'Energia', icon: '⚡' },
+  { value: 'INTERNET', label: 'Internet', icon: '🌐' },
+  { value: 'AGUA', label: 'Água', icon: '💧' },
+  { value: 'GAS', label: 'Gás', icon: '🔥' },
+  { value: 'TODOS', label: 'Todos inclusos', icon: '🏠' },
+];
 
 export default function Catalogo() {
   const { user } = useUser();
-  const [f, setF] = useState<any>({ maxPreco: 600, contasInclusas: false, tags: [], bairro: '', latitude: null, longitude: null });
+  const [f, setF] = useState<any>({ maxPreco: 600, campus: '', faixaDistancia: '', contaInclusa: '', tags: [], bairro: '', latitude: null, longitude: null });
   const [rooms, setRooms] = useState<any[]>([]);
   const [favs, setFavs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,12 +35,14 @@ export default function Catalogo() {
     setLoading(true);
     setSearchError('');
     const p = new URLSearchParams({ maxPreco: String(filters.maxPreco) });
+    if (filters.campus) p.set('campus', filters.campus);
+    if (filters.faixaDistancia) p.set('faixaDistancia', filters.faixaDistancia);
     if (filters.bairro.trim()) p.set('bairro', filters.bairro.trim());
     if (filters.latitude != null && filters.longitude != null) {
       p.set('latitude', String(filters.latitude));
       p.set('longitude', String(filters.longitude));
     }
-    if (filters.contasInclusas) p.set('contasInclusas', 'true');
+    if (filters.contaInclusa) p.set('contaInclusa', filters.contaInclusa);
     if (filters.tags.length) p.set('tags', filters.tags.join(','));
     if (user?.estiloVida?.length) p.set('estilo', user.estiloVida.join(','));
     try {
@@ -48,7 +63,8 @@ export default function Catalogo() {
     await api(`/favorites/${id}`, { method: on ? 'DELETE' : 'POST' });
     setFavs(on ? favs.filter((x) => x !== id) : [...favs, id]);
   }
-  const distanceOrigin = selectedLocation ? 'do local selecionado' : undefined;
+  const campusName = f.campus === 'UECE' ? 'FECLESC / UECE' : f.campus === 'UFC' ? 'UFC - Campus Quixadá' : '';
+  const distanceOrigin = selectedLocation ? 'do local selecionado' : campusName ? `do campus ${campusName}` : undefined;
   function updateLocationQuery(bairro: string) {
     setSelectedLocation(null);
     setF((current: any) => ({ ...current, bairro, latitude: null, longitude: null }));
@@ -77,6 +93,42 @@ export default function Catalogo() {
     <Navbar user={user} />
     <div className="mx-auto grid max-w-[1200px] grid-cols-[300px_1fr] gap-8 px-6 py-8">
       <aside className="card h-fit space-y-5">
+        <div className="space-y-3">
+          <div>
+            <label className="label" htmlFor="campus">Universidade de referência</label>
+            <select
+              id="campus"
+              className="input"
+              value={f.campus}
+              onChange={(e) => setF({ ...f, campus: e.target.value, faixaDistancia: e.target.value ? f.faixaDistancia : '' })}
+            >
+              <option value="">Sem filtro de universidade</option>
+              <option value="UECE">FECLESC / UECE</option>
+              <option value="UFC">UFC - Campus Quixadá</option>
+            </select>
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="label">Distância do campus</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {DISTANCE_BANDS.map(({ value, label }) => {
+                const selected = f.faixaDistancia === value;
+                return <button
+                  key={value}
+                  type="button"
+                  disabled={!f.campus}
+                  aria-pressed={selected}
+                  onClick={() => setF({ ...f, faixaDistancia: selected ? '' : value })}
+                  className={`min-h-9 rounded-lg border px-2 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${selected ? 'border-primary bg-primary/15 text-white ring-1 ring-primary/40' : 'border-line bg-bg/70 text-slate-300 hover:border-slate-500 hover:bg-line/40'}`}
+                >
+                  {label}
+                </button>;
+              })}
+            </div>
+            <p className="text-xs text-slate-500">
+              {f.campus ? 'Distância em linha reta; pode combinar com o filtro de bairro/rua.' : 'Selecione uma universidade para filtrar por distância.'}
+            </p>
+          </fieldset>
+        </div>
         <LocationPicker
           query={f.bairro}
           selected={selectedLocation}
@@ -85,13 +137,32 @@ export default function Catalogo() {
         />
         <div><label className="label">Valor máximo: R$ {f.maxPreco}</label>
           <input type="range" min={200} max={1500} step={50} value={f.maxPreco} onChange={(e) => setF({ ...f, maxPreco: +e.target.value })} className="w-full" /></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.contasInclusas} onChange={(e) => setF({ ...f, contasInclusas: e.target.checked })} /> Contas inclusas (água/luz/internet)</label>
+        <fieldset className="space-y-2.5">
+          <legend className="label">Contas inclusas</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {CONTA_OPTIONS.map(({ value, label, icon }) => {
+              const selected = f.contaInclusa === value;
+              return <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setF({ ...f, contaInclusa: selected ? '' : value })}
+                className={`flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition ${value === 'TODOS' ? 'col-span-2' : ''} ${selected ? 'border-primary bg-primary/15 text-white ring-1 ring-primary/40' : 'border-line bg-bg/70 text-slate-300 hover:border-slate-500 hover:bg-line/40'}`}
+              >
+                <span aria-hidden="true" className="text-sm">{icon}</span>
+                <span className="text-left">{label}</span>
+                {selected && <span aria-hidden="true" className="ml-auto text-primary">✓</span>}
+              </button>;
+            })}
+          </div>
+          <p className="text-xs text-slate-500">Escolha uma conta ou filtre por todas inclusas.</p>
+        </fieldset>
         <div><p className="label">Estilo de vida</p>
           <div className="flex flex-wrap gap-2">{TAGS.map((t) => <span key={t} onClick={() => setF({ ...f, tags: f.tags.includes(t) ? f.tags.filter((x: string) => x !== t) : [...f.tags, t] })} className={`chip ${f.tags.includes(t) ? 'chip-on' : ''}`}>{t}</span>)}</div></div>
         <button className="btn-primary w-full" onClick={() => search()}>Aplicar Filtros</button>
       </aside>
       <section>
-        <div className="mb-4 flex items-center justify-between"><h1 className="text-xl font-semibold">{loading ? 'Buscando...' : `${rooms.length} imóveis encontrados`}</h1><span className="text-sm text-slate-400">{selectedLocation ? 'Ordenado: mais próximos do local' : 'Ordenado: anúncios recentes'}</span></div>
+        <div className="mb-4 flex items-center justify-between"><h1 className="text-xl font-semibold">{loading ? 'Buscando...' : `${rooms.length} imóveis encontrados`}</h1><span className="text-sm text-slate-400">{selectedLocation ? 'Ordenado: mais próximos do local' : campusName ? `Ordenado: mais próximos do campus ${campusName}` : 'Ordenado: anúncios recentes'}</span></div>
         {searchError && <p role="alert" className="mb-4 rounded-lg bg-danger/15 p-3 text-sm text-danger">{searchError}</p>}
         {!loading && rooms.length === 0 && (
           <div className="card space-y-3 text-center">
