@@ -54,7 +54,7 @@ docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"
 | RF003 login e-mail/senha · RF004 Google | `auth` (Google: TODO) |
 | RF005 perfil de convivência e conta | `PATCH /auth/me`, cadastro etapa 3, `/conta` e upload de foto |
 | RF006/RF007/RF008/RF009 anúncios | `properties`, `/proprietario/*` |
-| RF010/RF011/RF012 busca (preço, raio PostGIS, estilo) | `GET /rooms`, `/catalogo` |
+| RF010/RF011/RF012 busca (preço, bairro/rua e mapa) | `GET /rooms`, `/locations/search`, `/catalogo` |
 | RF013 favoritos e comparação | `favorites`, `/favoritos` |
 | RF014 chat · RF015 visitas | `messages` (Socket.io), `visits` |
 | RF019/RF020 avaliações | `stays` (registro de moradia sem contrato) |
@@ -67,5 +67,8 @@ docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"
 - Coordenadas dos campi em `properties.module.ts` são aproximadas — ajuste.
 - Trocar `synchronize` por migrations antes de produção; guardar o JWT em cookie httpOnly.
 - Layout responsivo (RNF002): as telas foram feitas para desktop; adicionar breakpoints `md:`/`sm:` do Tailwind depois.
+
+### Busca de endereços no catálogo
+O mapa usa Leaflet com mapas do OpenStreetMap. A busca de bairros e ruas consulta o serviço Nominatim somente quando o usuário envia a pesquisa (sem autocomplete), limita os resultados ao município de Quixadá, mantém cache local por seis horas e respeita o intervalo de uma requisição por segundo. Os termos pesquisados são enviados ao serviço de geocodificação. Para trocar por um serviço compatível, configure `GEOCODER_URL` no `backend/.env`.
 
 Veja `docs/GITHUB.md` para configurar o repositório e o fluxo de trabalho da equipe.
