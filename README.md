@@ -54,7 +54,7 @@ docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"
 | RF003 login e-mail/senha · RF004 Google | `auth` (Google: TODO) |
 | RF005 perfil de convivência e conta | `PATCH /auth/me`, cadastro etapa 3, `/conta` e upload de foto |
 | RF006/RF007/RF008/RF009 anúncios | `properties`, `/proprietario/*` |
-| RF010/RF011/RF012 busca (preço, raio PostGIS, estilo) | `GET /rooms`, `/catalogo` |
+| RF010/RF011/RF012 busca (preço, bairro/rua, mapa, universidade e distância) | `GET /rooms`, `/locations/search`, `/catalogo` |
 | RF013 favoritos e comparação | `favorites`, `/favoritos` |
 | RF014 chat · RF015 visitas | `messages` (Socket.io), `visits` |
 | RF019/RF020 avaliações | `stays` (registro de moradia sem contrato) |
@@ -64,8 +64,12 @@ docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"
 - Login com Google (RF004), e-mails transacionais (RF001/RF002/RF024) e lembretes de visita (RF015).
 - Tela do estudante para avaliar o imóvel (RF019): endpoint pronto (`POST /reviews/imovel`).
 - Cache Redis nas buscas (RNF003) e migração das fotos/documentos para S3.
-- Coordenadas dos campi em `properties.module.ts` são aproximadas — ajuste.
 - Trocar `synchronize` por migrations antes de produção; guardar o JWT em cookie httpOnly.
 - Layout responsivo (RNF002): as telas foram feitas para desktop; adicionar breakpoints `md:`/`sm:` do Tailwind depois.
+
+### Busca de endereços no catálogo
+O mapa usa Leaflet com mapas do OpenStreetMap. A busca de bairros e ruas consulta o serviço Nominatim somente quando o usuário envia a pesquisa (sem autocomplete), limita os resultados ao município de Quixadá, mantém cache local por seis horas e respeita o intervalo de uma requisição por segundo. Os termos pesquisados são enviados ao serviço de geocodificação. Para trocar por um serviço compatível, configure `GEOCODER_URL` no `backend/.env`.
+
+O catálogo também permite escolher FECLESC / UECE ou UFC - Campus Quixadá como referência e filtrar imóveis por faixas de distância em linha reta: até 1 km, mais de 1 até 3 km, mais de 3 até 5 km ou acima de 5 km. As coordenadas de referência usam os pontos dos campi no OpenStreetMap; esse filtro pode ser combinado com a busca por bairro ou rua.
 
 Veja `docs/GITHUB.md` para configurar o repositório e o fluxo de trabalho da equipe.

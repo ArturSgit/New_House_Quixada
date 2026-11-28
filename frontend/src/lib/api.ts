@@ -34,4 +34,4 @@ export async function openPrivate(path: string) {
 }
 
 export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-export const dist = (m?: number | null) => (m == null ? '' : m < 1000 ? `${m} m da UFC` : `${(m / 1000).toFixed(1)} km da UFC`);
+export const dist = (m?: number | null, origin = 'da UFC') => (m == null ? '' : m < 1000 ? `${m} m ${origin}` : `${(m / 1000).toFixed(1)} km ${origin}`);
