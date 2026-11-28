@@ -12,7 +12,7 @@ export class FavoritesService {
     return rows.filter((f) => f.room).map((f) => {
       const r = f.room, p = r.property;
       return { id: r.id, titulo: p.titulo, nome: r.nome, tipoVaga: r.tipoVaga, valorMensal: r.valorMensal, status: r.status,
-        bairro: p.bairro, contasInclusas: p.contasInclusas ?? [], tags: p.tags ?? [], foto: p.fotos?.quarto?.[0] ?? null,
+        bairro: p.bairro, contasInclusas: p.contasInclusas ?? [], tags: p.tags ?? [], foto: p.fotos?.capa?.[0] ?? p.fotos?.quarto?.[0] ?? null,
         verificado: p.owner?.statusVerificacao === 'VERIFICADO' };
     });
   }

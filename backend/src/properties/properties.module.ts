@@ -3,7 +3,7 @@ import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenEx
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsNumber, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Property, Review, Room, User } from '../entities';
 import { AuthGuard, CurrentUser, Roles } from '../common/auth';
 
@@ -13,7 +13,6 @@ const CAMPI: Record<CampusFilter, { lat: number; lng: number }> = {
   UECE: { lat: -4.9681078, lng: -39.0245669 },
   UFC: { lat: -4.980084, lng: -39.0564813 },
 };
-const AMBIENTES = ['quarto', 'banheiro', 'fachada', 'areasComuns'];
 const QUIXADA_AREA = {
   south: -5.1681703,
   north: -4.6641065,
@@ -116,13 +115,57 @@ class RoomInput {
   @IsIn(['INDIVIDUAL', 'COMPARTILHADO', 'IMOVEL_COMPLETO']) tipoVaga: string;
   @IsNumber() valorMensal: number;
 }
+class PropertySpecificationsDto {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) quantidadeQuartos?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) suites?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) banheiros?: number;
+  @IsOptional() @IsBoolean() garagem?: boolean;
+  @IsOptional() @IsBoolean() sala?: boolean;
+  @IsOptional() @IsBoolean() cozinha?: boolean;
+  @IsOptional() @IsBoolean() despensa?: boolean;
+  @IsOptional() @IsBoolean() quintal?: boolean;
+  @IsOptional() @IsBoolean() possuiMaisDeUmAndar?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) quantidadeAndares?: number;
+  @IsOptional() @IsBoolean() estaEmAndar?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(200) andar?: number;
+  @IsOptional() @IsBoolean() suite?: boolean;
+  @IsOptional() @IsIn(['Casa', 'Apartamento']) tipoImovelOrigem?: string;
+  @IsOptional() @IsIn(['INDIVIDUAL', 'COMPARTILHADO']) tipoQuarto?: string;
+}
+type PhotoGroup = 'capa' | 'quarto' | 'banheiro' | 'cozinha' | 'sala' | 'garagem' | 'despensa' | 'quintal';
+const PHOTO_LABELS: Record<PhotoGroup, string> = {
+  capa: 'foto de capa',
+  quarto: 'fotos dos quartos',
+  banheiro: 'fotos dos banheiros',
+  cozinha: 'fotos da cozinha',
+  sala: 'fotos da sala',
+  garagem: 'fotos da garagem',
+  despensa: 'fotos da despensa',
+  quintal: 'fotos do quintal',
+};
+function requiredPhotoGroups(tipoImovel: string, specs: PropertySpecificationsDto): PhotoGroup[] {
+  if (tipoImovel === 'Quarto') return specs.suite ? ['capa', 'quarto', 'banheiro'] : ['capa', 'quarto'];
+
+  const groups: PhotoGroup[] = ['capa'];
+  if ((specs.quantidadeQuartos ?? 0) > 0) groups.push('quarto');
+  if ((specs.banheiros ?? 0) > 0) groups.push('banheiro');
+  if (specs.cozinha) groups.push('cozinha');
+  if (specs.sala) groups.push('sala');
+  if (specs.garagem) groups.push('garagem');
+  if (specs.despensa) groups.push('despensa');
+  if (specs.quintal) groups.push('quintal');
+  return groups;
+}
 class CreatePropertyDto {
-  @IsString() titulo: string;
-  @IsString() tipoImovel: string;
-  @IsString() endereco: string;
-  @IsString() bairro: string;
+  @IsString() @IsNotEmpty() @MaxLength(120) titulo: string;
+  @IsIn(['Casa', 'Kitnet', 'Apartamento', 'Quarto']) tipoImovel: string;
+  @IsString() @IsNotEmpty() endereco: string;
+  @IsString() @IsNotEmpty() @MaxLength(20) numero: string;
+  @IsString() @IsNotEmpty() bairro: string;
+  @IsString() @Matches(/^\d{5}-?\d{3}$/) cep: string;
   @IsNumber() latitude: number;
   @IsNumber() longitude: number;
+  @IsObject() @ValidateNested() @Type(() => PropertySpecificationsDto) especificacoes: PropertySpecificationsDto;
   @IsArray() @IsString({ each: true }) contasInclusas: string[];
   @IsArray() @IsString({ each: true }) regras: string[];
   @IsArray() @IsString({ each: true }) tags: string[];
@@ -146,9 +189,10 @@ export class PropertiesService {
     const p = r.property;
     const traits = [...(p.tags ?? []), ...(p.regras ?? [])];
     return {
-      id: r.id, titulo: p.titulo, nome: r.nome, tipoVaga: r.tipoVaga, valorMensal: r.valorMensal,
+      id: r.id, titulo: p.titulo, nome: r.nome, tipoImovel: p.tipoImovel, tipoVaga: r.tipoVaga, valorMensal: r.valorMensal,
       status: r.status, bairro: p.bairro, contasInclusas: p.contasInclusas ?? [], tags: p.tags ?? [],
-      foto: p.fotos?.quarto?.[0] ?? p.fotos?.fachada?.[0] ?? null,
+      especificacoes: p.especificacoes ?? {},
+      foto: p.fotos?.capa?.[0] ?? p.fotos?.quarto?.[0] ?? p.fotos?.fachada?.[0] ?? null,
       distanciaM: dist != null ? Math.round(dist) : null,
       verificado: p.owner?.statusVerificacao === 'VERIFICADO',
       compat: estilo?.length ? Math.round((estilo.filter((e) => traits.includes(e)).length / estilo.length) * 100) : null,
@@ -227,7 +271,10 @@ export class PropertiesService {
       }
     }
     if (q.maxPreco) qb.andWhere('r.valorMensal <= :max', { max: q.maxPreco });
-    if (q.bairro?.trim()) qb.andWhere('(p.bairro ILIKE :locality OR p.endereco ILIKE :locality)', { locality: `%${q.bairro.trim()}%` });
+    if (q.bairro?.trim()) qb.andWhere(
+      '(p.bairro ILIKE :locality OR CONCAT_WS(\' \', p.endereco, p.numero, p.cep) ILIKE :locality)',
+      { locality: `%${q.bairro.trim()}%` },
+    );
     if (q.contasInclusas === 'true') qb.andWhere("p.contasInclusas IS NOT NULL AND p.contasInclusas <> ''");
     if (q.contaInclusa === 'TODOS') {
       Object.entries(CONTA_INCLUSA_PATTERNS).forEach(([key, pattern]) => {
@@ -250,7 +297,8 @@ export class PropertiesService {
     const p = r.property;
     return {
       ...this.card(r),
-      tipoImovel: p.tipoImovel, endereco: p.endereco, regras: p.regras ?? [], publicoAlvo: p.publicoAlvo, fotos: p.fotos,
+      endereco: p.endereco, numero: p.numero, cep: p.cep, especificacoes: p.especificacoes ?? {},
+      regras: p.regras ?? [], fotos: p.fotos,
       owner: { id: p.owner.id, nome: p.owner.nome, verificado: p.owner.statusVerificacao === 'VERIFICADO' },
       avaliacaoMedia: revs.length ? revs.reduce((s, x) => s + x.nota, 0) / revs.length : null,
       avaliacoes: revs.map((x) => ({ nota: x.nota, comentario: x.comentario, em: x.createdAt })),
@@ -261,12 +309,36 @@ export class PropertiesService {
     const owner = await this.users.findOneByOrFail({ id: ownerId });
     if (owner.statusVerificacao !== 'VERIFICADO')
       throw new ForbiddenException('Seu cadastro precisa estar verificado para criar anúncios');
-    // RF007: fotos obrigatórias dos 4 ambientes
-    if (AMBIENTES.some((a) => !dto.fotos?.[a]?.length))
-      throw new BadRequestException('É obrigatório enviar fotos do quarto, banheiro, fachada e áreas comuns');
     if (!dto.quartos?.length) throw new BadRequestException('Informe ao menos um quarto');
-    const { quartos, ...data } = dto;
-    const prop = await this.props.save(this.props.create({ ...data, ownerId }));
+    const specs = dto.especificacoes;
+    if (dto.tipoImovel === 'Quarto') {
+      if (!specs?.tipoImovelOrigem || !specs.tipoQuarto || typeof specs.suite !== 'boolean')
+        throw new BadRequestException('Informe se o quarto fica em uma casa ou apartamento e se é suíte');
+    } else {
+      if (!specs?.quantidadeQuartos || !specs.banheiros)
+        throw new BadRequestException('Informe a quantidade de quartos e banheiros');
+      if ((specs.suites ?? 0) > specs.quantidadeQuartos)
+        throw new BadRequestException('A quantidade de suítes não pode superar a quantidade de quartos');
+      if (dto.tipoImovel === 'Apartamento' && specs.andar == null)
+        throw new BadRequestException('Informe o andar do apartamento (use 0 para térreo)');
+      if (dto.tipoImovel === 'Casa' && specs.possuiMaisDeUmAndar && !specs.quantidadeAndares)
+        throw new BadRequestException('Informe a quantidade de andares da casa');
+      if (dto.tipoImovel === 'Kitnet' && specs.estaEmAndar && specs.andar == null)
+        throw new BadRequestException('Informe o andar da kitnet');
+    }
+    const requiredPhotos = requiredPhotoGroups(dto.tipoImovel, specs);
+    const missingPhotos = requiredPhotos.filter((group) =>
+      !Array.isArray(dto.fotos?.[group]) ||
+      !dto.fotos[group].some((photo) => typeof photo === 'string' && photo.trim().length > 0),
+    );
+    if (missingPhotos.length)
+      throw new BadRequestException(`Envie ao menos uma foto para: ${missingPhotos.map((group) => PHOTO_LABELS[group]).join(', ')}.`);
+    const { quartos, especificacoes, ...data } = dto;
+    const prop = await this.props.save(this.props.create({
+      ...data,
+      especificacoes: especificacoes ? { ...especificacoes } : {},
+      ownerId,
+    }));
     // RF006: todo anúncio nasce EM_ANALISE
     await this.rooms.save(quartos.map((q) => this.rooms.create({
       ...q, propertyId: prop.id, status: 'EM_ANALISE', historicoPreco: [{ valor: q.valorMensal, em: new Date().toISOString() }],

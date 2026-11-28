@@ -38,9 +38,12 @@ export class Property {
   @Column() titulo: string;
   @Column() tipoImovel: string;
   @Column() endereco: string;
+  @Column({ nullable: true }) numero: string;
   @Column() bairro: string;
+  @Column({ nullable: true }) cep: string;
   @Column('float') latitude: number;
   @Column('float') longitude: number;
+  @Column('jsonb', { default: {} }) especificacoes: Record<string, unknown>;
   @Column('simple-array', { nullable: true }) contasInclusas: string[];
   @Column('simple-array', { nullable: true }) regras: string[];
   @Column('simple-array', { nullable: true }) tags: string[];

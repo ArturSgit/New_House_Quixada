@@ -14,11 +14,15 @@ export default function LocationPicker({
   selected,
   onQueryChange,
   onSelect,
+  label = 'Pesquisar bairro ou rua',
+  inputId = 'catalog-location',
 }: {
   query: string;
   selected: LocationResult | null;
   onQueryChange: (query: string) => void;
   onSelect: (location: LocationResult | null) => void;
+  label?: string;
+  inputId?: string;
 }) {
   const [results, setResults] = useState<LocationResult[]>([]);
   const [busy, setBusy] = useState(false);
@@ -58,9 +62,9 @@ export default function LocationPicker({
   return (
     <section className="space-y-3">
       <form className="space-y-2" onSubmit={searchLocations}>
-        <label className="label" htmlFor="catalog-location">Pesquisar bairro ou rua</label>
+        <label className="label" htmlFor={inputId}>{label}</label>
         <input
-          id="catalog-location"
+          id={inputId}
           className="input"
           value={query}
           maxLength={100}

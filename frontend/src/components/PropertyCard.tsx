@@ -12,6 +12,7 @@ export default function PropertyCard({ r, fav, onFav, distanceOrigin = 'da UFC' 
       </div>
       <div className="p-4 space-y-2">
         <Link href={`/imoveis/${r.id}`} className="font-semibold hover:text-primary block">{r.titulo} · {r.nome}</Link>
+        {r.tipoImovel && <span className="badge bg-line">{r.tipoImovel}</span>}
         <div className="text-lg font-bold">{brl(r.valorMensal)}<span className="text-xs text-slate-400 font-normal">/mês</span></div>
         <div className="flex flex-wrap gap-2 text-xs text-slate-300">
           {r.contasInclusas?.length > 0 && <span className="badge bg-line">{r.contasInclusas.join('/')} inclusas</span>}
