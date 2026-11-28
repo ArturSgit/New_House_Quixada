@@ -12,7 +12,7 @@ docs/       GITHUB.md (tutorial de configuração do GitHub)
 ```
 
 ## Rodando localmente
-Requisitos: Node.js 20+ e Docker Compose. O backend usa PostGIS local; o Redis fica disponível em `localhost:6380` (a porta interna continua `6379`) e ainda não é necessário para iniciar a aplicação. Os arquivos enviados são salvos em `backend/uploads/`.
+Requisitos: Node.js 20+ e Docker Compose. Para iniciar toda a aplicação em contêineres (frontend, API, PostGIS e Redis), use a seção **Rodando com Docker** abaixo. Os passos locais a seguir são uma alternativa para rodar frontend e API fora do Docker.
 
 ```bash
 # 1. Configure os ambientes locais (não versionados)
@@ -34,7 +34,22 @@ npm ci
 npm run dev                 # http://localhost:3000
 ```
 Se a porta `3000` estiver ocupada, o Next.js pode iniciar em outra porta. Em desenvolvimento, a API aceita origens de `localhost` em qualquer porta; em produção, configure `FRONTEND_URL` com as origens permitidas separadas por vírgula.
-O TypeORM cria as tabelas automaticamente em desenvolvimento (`synchronize`). O Redis sobe pelo Compose, mas ainda não é necessário para iniciar a aplicação.
+O TypeORM cria as tabelas automaticamente em desenvolvimento (`synchronize`).
+
+### Rodando com Docker
+Com Docker Engine e Docker Compose instalados, na raiz do projeto execute:
+
+```bash
+docker compose up --build
+```
+
+Se aparecer `permission denied` ao acessar o Docker, repita os comandos com `sudo` (por exemplo, `sudo docker compose up --build`).
+
+Abra `http://localhost:3000` no navegador. A API fica disponível em `http://localhost:3002/api`; PostGIS e Redis também sobem no Compose. O frontend e a API executam em modo de desenvolvimento, com o código do workspace montado para refletir alterações. O banco, as dependências dos contêineres e os arquivos enviados são mantidos em volumes Docker.
+
+Para parar os serviços, pressione `Ctrl+C` ou execute `docker compose down` em outro terminal. Para parar e iniciar em segundo plano, use `docker compose up --build -d` e `docker compose down`. Se seu usuário não tiver acesso ao Docker, use `sudo docker compose down` e `sudo docker compose up --build -d`. Os dados do banco e uploads permanecem nos volumes após `down`; para removê-los intencionalmente, execute `docker compose down -v`.
+
+O Compose usa um segredo JWT de desenvolvimento para facilitar a primeira inicialização. Antes de compartilhar a aplicação ou usá-la fora da máquina local, defina `JWT_SECRET` no ambiente com um valor longo e aleatório. As portas externas podem ser alteradas com `FRONTEND_PORT`, `BACKEND_PORT`, `POSTGRES_PORT` e `REDIS_PORT` no ambiente antes de iniciar o Compose.
 
 ### Criando o primeiro administrador
 Cadastre-se normalmente como estudante e promova a conta:

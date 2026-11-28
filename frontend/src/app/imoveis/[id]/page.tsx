@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Modal from '@/components/Modal';
 import { api, brl, dist } from '@/lib/api';
+import { formatPropertySpecifications } from '@/lib/property-specifications';
 import { useUser } from '@/lib/useUser';
 
 const MOTIVOS = ['Fotos falsas / suspeita de golpe', 'Valor abusivo ou divergente', 'Discriminação / regras ilegais', 'Informações inconsistentes', 'Outro motivo'];
@@ -23,7 +24,11 @@ export default function Detalhes() {
   if (!r) return <><Navbar user={user} /><p className="p-10 text-center">Carregando...</p></>;
 
   const needLogin = () => { if (!user) { router.push('/login'); return true; } return false; };
-  const photos = Object.values(r.fotos ?? {}).flat() as string[];
+  const photos = [
+    ...(r.fotos?.capa ?? []),
+    ...Object.entries(r.fotos ?? {}).filter(([group]) => group !== 'capa').flatMap(([, images]) => images as string[]),
+  ];
+  const specifications = formatPropertySpecifications(r.tipoImovel, r.especificacoes ?? {});
 
   async function chat() {
     if (needLogin()) return;
@@ -48,12 +53,26 @@ export default function Detalhes() {
           {photos.slice(0, 5).map((p, i) => <img key={p} src={p} alt="" className={`h-full w-full object-cover ${i === 0 ? 'col-span-2 row-span-2' : ''}`} />)}
         </div>
         <h1 className="text-2xl font-bold">{r.titulo} · {r.nome}</h1>
-        <p className="text-slate-400">{r.endereco} — {r.bairro}</p>
+        <p className="text-slate-400">{r.endereco}{r.numero ? `, ${r.numero}` : ''} — {r.bairro}{r.cep ? ` · CEP ${r.cep}` : ''}</p>
         <div className="flex flex-wrap gap-2">
+          <span className="badge bg-line">{r.tipoImovel}</span>
           <span className="badge bg-primary/20 text-primary">{r.tipoVaga.replace('_', ' ')}</span>
           {r.contasInclusas.map((c: string) => <span key={c} className="badge bg-line">{c} inclusa</span>)}
           {[...r.tags, ...r.regras].map((t: string) => <span key={t} className="badge bg-line">{t}</span>)}
         </div>
+        {specifications.length > 0 && (
+          <section className="card">
+            <h2 className="mb-3 font-semibold">Características do imóvel</h2>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              {specifications.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3 border-b border-line pb-2">
+                  <dt className="text-slate-400">{label}</dt>
+                  <dd className="text-right">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
         <div className="card"><h2 className="mb-3 font-semibold">Avaliações {r.avaliacaoMedia && `· ★ ${r.avaliacaoMedia.toFixed(1)}`}</h2>
           {r.avaliacoes.length === 0 ? <p className="text-sm text-slate-400">Ainda sem avaliações.</p> : r.avaliacoes.map((a: any, i: number) => <p key={i} className="border-t border-line py-2 text-sm">★ {a.nota} — {a.comentario}</p>)}</div>
       </div>
