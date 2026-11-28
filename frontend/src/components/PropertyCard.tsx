@@ -17,6 +17,11 @@ export default function PropertyCard({ r, fav, onFav, distanceOrigin = 'da UFC' 
         <div className="flex flex-wrap gap-2 text-xs text-slate-300">
           {r.contasInclusas?.length > 0 && <span className="badge bg-line">{r.contasInclusas.join('/')} inclusas</span>}
           {r.distanciaM != null && <span className="badge bg-line">{dist(r.distanciaM, distanceOrigin)}</span>}
+          {r.distanciasM && (
+            <p className="w-full text-[11px] text-slate-400">
+              FECLESC / UECE: {dist(r.distanciasM.UECE, 'da UECE')} · UFC: {dist(r.distanciasM.UFC, 'da UFC')} · Rodoviária: {dist(r.distanciasM.RODOVIARIA, 'da Rodoviária')}
+            </p>
+          )}
           {r.compat != null && <span className="badge bg-ok/20 text-ok">{r.compat}% compatível</span>}
           {r.verificado && <span className="badge bg-primary/20 text-primary">✓ Verificado</span>}
         </div>

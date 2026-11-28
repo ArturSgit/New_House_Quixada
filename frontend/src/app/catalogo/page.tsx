@@ -63,8 +63,20 @@ export default function Catalogo() {
     await api(`/favorites/${id}`, { method: on ? 'DELETE' : 'POST' });
     setFavs(on ? favs.filter((x) => x !== id) : [...favs, id]);
   }
-  const campusName = f.campus === 'UECE' ? 'FECLESC / UECE' : f.campus === 'UFC' ? 'UFC - Campus Quixadá' : '';
-  const distanceOrigin = selectedLocation ? 'do local selecionado' : campusName ? `do campus ${campusName}` : undefined;
+  const campusName = f.campus === 'UECE'
+    ? 'FECLESC / UECE'
+    : f.campus === 'UFC'
+      ? 'UFC - Campus Quixadá'
+      : f.campus === 'RODOVIARIA'
+        ? 'Rodoviária de Quixadá'
+        : '';
+  const distanceOrigin = selectedLocation
+    ? 'do local selecionado'
+    : f.campus === 'RODOVIARIA'
+      ? 'da Rodoviária'
+      : campusName
+        ? `do campus ${campusName}`
+        : undefined;
   function updateLocationQuery(bairro: string) {
     setSelectedLocation(null);
     setF((current: any) => ({ ...current, bairro, latitude: null, longitude: null }));
@@ -95,20 +107,21 @@ export default function Catalogo() {
       <aside className="card h-fit space-y-5">
         <div className="space-y-3">
           <div>
-            <label className="label" htmlFor="campus">Universidade de referência</label>
+            <label className="label" htmlFor="campus">Ponto de referência da distância</label>
             <select
               id="campus"
               className="input"
               value={f.campus}
               onChange={(e) => setF({ ...f, campus: e.target.value, faixaDistancia: e.target.value ? f.faixaDistancia : '' })}
             >
-              <option value="">Sem filtro de universidade</option>
+              <option value="">Sem filtro por distância</option>
               <option value="UECE">FECLESC / UECE</option>
               <option value="UFC">UFC - Campus Quixadá</option>
+              <option value="RODOVIARIA">Rodoviária de Quixadá</option>
             </select>
           </div>
           <fieldset className="space-y-2">
-            <legend className="label">Distância do campus</legend>
+            <legend className="label">Distância em linha reta</legend>
             <div className="grid grid-cols-2 gap-2">
               {DISTANCE_BANDS.map(({ value, label }) => {
                 const selected = f.faixaDistancia === value;
@@ -125,7 +138,7 @@ export default function Catalogo() {
               })}
             </div>
             <p className="text-xs text-slate-500">
-              {f.campus ? 'Distância em linha reta; pode combinar com o filtro de bairro/rua.' : 'Selecione uma universidade para filtrar por distância.'}
+              {f.campus ? 'O filtro pode ser combinado com a busca por bairro ou rua.' : 'Selecione uma universidade ou a Rodoviária para filtrar por distância.'}
             </p>
           </fieldset>
         </div>

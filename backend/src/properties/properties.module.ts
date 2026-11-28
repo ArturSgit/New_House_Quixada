@@ -7,11 +7,12 @@ import { IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsNumber, IsObject, IsOpti
 import { Property, Review, Room, User } from '../entities';
 import { AuthGuard, CurrentUser, Roles } from '../common/auth';
 
-type CampusFilter = 'UECE' | 'UFC';
+type CampusFilter = 'UECE' | 'UFC' | 'RODOVIARIA';
 type DistanceBand = 'ATE_1KM' | '1_A_3KM' | '3_A_5KM' | 'ACIMA_5KM';
 const CAMPI: Record<CampusFilter, { lat: number; lng: number }> = {
   UECE: { lat: -4.9681078, lng: -39.0245669 },
   UFC: { lat: -4.980084, lng: -39.0564813 },
+  RODOVIARIA: { lat: -4.9729219, lng: -39.0164591 },
 };
 const QUIXADA_AREA = {
   south: -5.1681703,
@@ -23,6 +24,15 @@ const GEOCODING_CACHE_TTL = 6 * 60 * 60 * 1000;
 const geocodingCache = new Map<string, { expiresAt: number; results: LocationSearchResult[] }>();
 let geocodingQueue: Promise<void> = Promise.resolve();
 let lastGeocodingRequest = 0;
+
+function distanceMeters(lat: number, lng: number, targetLat: number, targetLng: number) {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const latDelta = radians(targetLat - lat);
+  const lngDelta = radians(targetLng - lng);
+  const a = Math.sin(latDelta / 2) ** 2 +
+    Math.cos(radians(lat)) * Math.cos(radians(targetLat)) * Math.sin(lngDelta / 2) ** 2;
+  return 2 * 6371008.8 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 type LocationSearchResult = {
   label: string;
@@ -98,7 +108,7 @@ const CONTA_INCLUSA_PATTERNS: Record<Exclude<ContaInclusaFilter, 'TODOS'>, strin
 };
 
 class SearchDto {
-  @IsOptional() @IsIn(['UECE', 'UFC']) campus?: CampusFilter;
+  @IsOptional() @IsIn(['UECE', 'UFC', 'RODOVIARIA']) campus?: CampusFilter;
   @IsOptional() @Type(() => Number) @IsNumber() raioKm?: number; // 1 | 3 | 5 (RF011)
   @IsOptional() @IsIn(['ATE_1KM', '1_A_3KM', '3_A_5KM', 'ACIMA_5KM']) faixaDistancia?: DistanceBand;
   @IsOptional() @Type(() => Number) @IsNumber() maxPreco?: number; // RF010
@@ -194,6 +204,11 @@ export class PropertiesService {
       especificacoes: p.especificacoes ?? {},
       foto: p.fotos?.capa?.[0] ?? p.fotos?.quarto?.[0] ?? p.fotos?.fachada?.[0] ?? null,
       distanciaM: dist != null ? Math.round(dist) : null,
+      distanciasM: {
+        UECE: Math.round(distanceMeters(p.latitude, p.longitude, CAMPI.UECE.lat, CAMPI.UECE.lng)),
+        UFC: Math.round(distanceMeters(p.latitude, p.longitude, CAMPI.UFC.lat, CAMPI.UFC.lng)),
+        RODOVIARIA: Math.round(distanceMeters(p.latitude, p.longitude, CAMPI.RODOVIARIA.lat, CAMPI.RODOVIARIA.lng)),
+      },
       verificado: p.owner?.statusVerificacao === 'VERIFICADO',
       compat: estilo?.length ? Math.round((estilo.filter((e) => traits.includes(e)).length / estilo.length) * 100) : null,
     };
@@ -252,7 +267,7 @@ export class PropertiesService {
       qb.addSelect(dist, 'dist').setParameters({ lng: location.lng, lat: location.lat });
     }
     if (q.raioKm && location) qb.andWhere(`${dist} <= :raio`, { raio: q.raioKm * 1000 });
-    if (q.faixaDistancia && !campus) throw new BadRequestException('Selecione uma universidade para filtrar por distância.');
+    if (q.faixaDistancia && !campus) throw new BadRequestException('Selecione uma universidade ou a Rodoviária para filtrar por distância.');
     if (q.faixaDistancia && campus) {
       const campusParams = { campusLng: campus.lng, campusLat: campus.lat };
       switch (q.faixaDistancia) {
