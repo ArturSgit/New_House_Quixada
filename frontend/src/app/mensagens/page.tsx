@@ -5,6 +5,16 @@ import Navbar from '@/components/Navbar';
 import { api, brl, getToken, WS } from '@/lib/api';
 import { useUser } from '@/lib/useUser';
 
+function ProfileAvatar({ name, src }: { name: string; src?: string | null }) {
+  return (
+    <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-bg text-sm font-semibold text-primary">
+      {src
+        ? <img src={src} alt={`Foto de perfil de ${name}`} className="h-full w-full object-cover" />
+        : <span aria-label={`Sem foto de perfil para ${name}`}>{name.trim().charAt(0).toUpperCase() || '?'}</span>}
+    </span>
+  );
+}
+
 export default function Mensagens() {
   const { user } = useUser(['ESTUDANTE', 'PROPRIETARIO']);
   const [convs, setConvs] = useState<any[]>([]);
@@ -30,7 +40,11 @@ export default function Mensagens() {
     s.on('message:new', (m: any) => {
       if (m.conversationId === activeId.current) {
         setMsgs((p) => [...p, m]);
-        if (m.senderId !== user.id) api(`/conversations/${m.conversationId}/messages`); // marca como lida
+        if (m.senderId !== user.id) {
+          api(`/conversations/${m.conversationId}/messages`)
+            .then(() => window.dispatchEvent(new Event('messages:read')))
+            .catch((error) => console.error('Não foi possível marcar a conversa como lida.', error));
+        }
       }
       loadConvs();
     });
@@ -42,7 +56,8 @@ export default function Mensagens() {
   async function open(c: any) {
     setActive(c); activeId.current = c.id;
     setMsgs(await api(`/conversations/${c.id}/messages`));
-    loadConvs();
+    await loadConvs();
+    window.dispatchEvent(new Event('messages:read'));
   }
   function send(e: React.FormEvent) {
     e.preventDefault();
@@ -64,16 +79,24 @@ export default function Mensagens() {
           {list.length === 0 && <li className="p-4 text-sm text-slate-400">Nenhuma conversa.</li>}
           {list.map((c) => (
             <li key={c.id} onClick={() => open(c)} className={`cursor-pointer border-b border-line p-4 hover:bg-line/30 ${active?.id === c.id ? 'bg-line/40' : ''}`}>
-              <div className="flex justify-between"><b className="text-sm">{c.outro}</b>{c.naoLidas > 0 && <span className="badge bg-primary">{c.naoLidas}</span>}</div>
-              <div className="text-xs text-primary">{c.imovel}</div>
-              <div className="truncate text-xs text-slate-400">{c.ultima}</div>
+              <div className="flex items-center gap-3">
+                <ProfileAvatar name={c.outro} src={c.outroFotoPerfil} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex justify-between gap-2"><b className="truncate text-sm">{c.outro}</b>{c.naoLidas > 0 && <span className="badge shrink-0 bg-primary">{c.naoLidas}</span>}</div>
+                  <div className="truncate text-xs text-primary">{c.imovel}</div>
+                  <div className="truncate text-xs text-slate-400">{c.ultima}</div>
+                </div>
+              </div>
             </li>))}
         </ul>
       </aside>
       <section className="flex flex-col">
         {!active ? <div className="grid flex-1 place-items-center text-slate-500">Selecione uma conversa</div> : (<>
           <div className="flex items-center justify-between border-b border-line p-4">
-            <div><b>{active.outro}</b><div className="text-xs text-slate-400">{active.imovel} · {brl(active.valor)}/mês</div></div>
+            <div className="flex min-w-0 items-center gap-3">
+              <ProfileAvatar name={active.outro} src={active.outroFotoPerfil} />
+              <div className="min-w-0"><b>{active.outro}</b><div className="truncate text-xs text-slate-400">{active.imovel} · {brl(active.valor)}/mês</div></div>
+            </div>
             <a href={`/imoveis/${active.roomId}`} className="btn-ghost">Ver Anúncio</a>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-4">

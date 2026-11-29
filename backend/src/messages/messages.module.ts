@@ -43,10 +43,19 @@ export class MessagesService {
         id: c.id, roomId: c.roomId, imovel: `${c.room.property.titulo} - ${c.room.nome}`, valor: c.room.valorMensal,
         // Contato pessoal não é exposto: só o nome do outro participante
         outro: userId === c.studentId ? c.owner.nome : c.student.nome,
+        outroFotoPerfil: userId === c.studentId ? c.owner.fotoPerfil : c.student.fotoPerfil,
         ultima: last?.texto ?? '', em: last?.createdAt ?? c.createdAt, naoLidas,
       });
     }
     return out.sort((a, b) => +new Date(b.em) - +new Date(a.em));
+  }
+
+  unreadCount(userId: string) {
+    return this.msgs.createQueryBuilder('m')
+      .innerJoin(Conversation, 'c', 'c.id = m.conversationId')
+      .where('m.lido = false AND m.senderId <> :userId', { userId })
+      .andWhere('(c.studentId = :userId OR c.ownerId = :userId)', { userId })
+      .getCount();
   }
 
   private async assertMember(userId: string, id: string) {
@@ -96,6 +105,7 @@ export class MessagesController {
   constructor(private svc: MessagesService) {}
   @Roles('ESTUDANTE') @Post() start(@CurrentUser() u, @Body() b: StartDto) { return this.svc.start(u.sub, b.roomId); }
   @Get() list(@CurrentUser() u) { return this.svc.list(u.sub); }
+  @Get('unread-count') async unreadCount(@CurrentUser() u) { return { count: await this.svc.unreadCount(u.sub) }; }
   @Get(':id/messages') history(@CurrentUser() u, @Param('id') id: string) { return this.svc.history(u.sub, id); }
 }
 

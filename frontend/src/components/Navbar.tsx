@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { clearToken } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { api, clearToken } from '@/lib/api';
 
 const LINKS: Record<string, [string, string][]> = {
   ESTUDANTE: [['Catálogo', '/catalogo'], ['Favoritos', '/favoritos'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
@@ -12,8 +13,40 @@ const LINKS: Record<string, [string, string][]> = {
 export default function Navbar({ user }: { user: any }) {
   const path = usePathname();
   const router = useRouter();
+  const [unreadCount, setUnreadCount] = useState(0);
   const links = user ? LINKS[user.role] : [['Catálogo', '/catalogo']];
   const isVerified = user?.statusVerificacao === 'VERIFICADO';
+
+  useEffect(() => {
+    if (!user || !['ESTUDANTE', 'PROPRIETARIO'].includes(user.role)) {
+      setUnreadCount(0);
+      return;
+    }
+
+    let active = true;
+    const refreshUnreadCount = async () => {
+      try {
+        const result = await api<{ count: number }>('/conversations/unread-count');
+        if (active) setUnreadCount(result.count);
+      } catch (error) {
+        console.error('Não foi possível atualizar o indicador de mensagens não lidas.', error);
+      }
+    };
+    const refresh = () => { void refreshUnreadCount(); };
+
+    refresh();
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('messages:read', refresh);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('messages:read', refresh);
+    };
+  }, [user?.id, user?.role]);
+
   return (
     <header className="border-b border-line bg-surface/60 backdrop-blur sticky top-0 z-30">
       <div className="mx-auto max-w-[1200px] flex items-center gap-8 px-6 h-16">
@@ -23,7 +56,17 @@ export default function Navbar({ user }: { user: any }) {
         </Link>
         <nav className="flex gap-5 text-sm">
           {links.map(([label, href]) => (
-            <Link key={href} href={href} className={path === href ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}>{label}</Link>
+            <Link key={href} href={href} className={path === href ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}>
+              {label}
+              {href === '/mensagens' && unreadCount > 0 && (
+                <span
+                  role="img"
+                  aria-label={`${unreadCount} mensagens não lidas`}
+                  title={`${unreadCount} mensagens não lidas`}
+                  className="ml-1 inline-block h-2 w-2 rounded-full bg-danger align-middle"
+                />
+              )}
+            </Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
