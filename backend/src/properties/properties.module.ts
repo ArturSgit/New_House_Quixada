@@ -1,5 +1,5 @@
 import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module,
-  NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+  Delete, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Type } from 'class-transformer';
@@ -111,7 +111,7 @@ class SearchDto {
   @IsOptional() @IsIn(['UECE', 'UFC', 'RODOVIARIA']) campus?: CampusFilter;
   @IsOptional() @Type(() => Number) @IsNumber() raioKm?: number; // 1 | 3 | 5 (RF011)
   @IsOptional() @IsIn(['ATE_1KM', '1_A_3KM', '3_A_5KM', 'ACIMA_5KM']) faixaDistancia?: DistanceBand;
-  @IsOptional() @Type(() => Number) @IsNumber() maxPreco?: number; // RF010
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(3000) maxPreco?: number; // RF010
   @IsOptional() @IsString() @MaxLength(100) bairro?: string;
   @IsOptional() @Type(() => Number) @IsNumber() latitude?: number;
   @IsOptional() @Type(() => Number) @IsNumber() longitude?: number;
@@ -286,7 +286,7 @@ export class PropertiesService {
           break;
       }
     }
-    if (q.maxPreco) qb.andWhere('r.valorMensal <= :max', { max: q.maxPreco });
+    if (q.maxPreco != null) qb.andWhere('r.valorMensal <= :max', { max: q.maxPreco });
     if (q.bairro?.trim()) qb.andWhere(
       '(p.bairro ILIKE :locality OR CONCAT_WS(\' \', p.endereco, p.numero, p.cep) ILIKE :locality)',
       { locality: `%${q.bairro.trim()}%` },
@@ -300,7 +300,7 @@ export class PropertiesService {
       qb.andWhere('p.contasInclusas ILIKE :contaInclusa', { contaInclusa: CONTA_INCLUSA_PATTERNS[q.contaInclusa] });
     }
     (q.tags?.split(',').filter(Boolean) ?? []).forEach((t, i) => qb.andWhere(`p.tags LIKE :t${i}`, { [`t${i}`]: `%${t}%` }));
-    qb.orderBy(location ? 'dist' : 'r.createdAt', location ? 'ASC' : 'DESC').limit(50);
+    qb.orderBy(location ? 'dist' : 'r.createdAt', location ? 'ASC' : 'DESC');
     const { entities, raw } = await qb.getRawAndEntities();
     const estilo = q.estilo?.split(',').filter(Boolean);
     return entities.map((r) => this.card(r, location ? Number(raw.find((x) => x.r_id === r.id)?.dist) : undefined, estilo));
@@ -392,6 +392,14 @@ export class PropertiesService {
     r.status = status;
     return this.rooms.save(r);
   }
+
+  async delete(roomId: string, ownerId: string) {
+    const room = await this.owned(roomId, ownerId);
+    await this.rooms.delete(room.id);
+    if (await this.rooms.countBy({ propertyId: room.propertyId }) === 0)
+      await this.props.delete(room.propertyId);
+    return { ok: true };
+  }
 }
 
 @Controller()
@@ -408,6 +416,8 @@ export class PropertiesController {
   price(@CurrentUser() u, @Param('id') id: string, @Body() b: PriceDto) { return this.svc.setPrice(id, u.sub, b.valorMensal); }
   @UseGuards(AuthGuard) @Roles('PROPRIETARIO') @Patch('rooms/:id/status')
   status(@CurrentUser() u, @Param('id') id: string, @Body() b: StatusDto) { return this.svc.setStatus(id, u.sub, b.status); }
+  @UseGuards(AuthGuard) @Roles('PROPRIETARIO') @Delete('rooms/:id')
+  delete(@CurrentUser() u, @Param('id') id: string) { return this.svc.delete(id, u.sub); }
 }
 
 @Module({

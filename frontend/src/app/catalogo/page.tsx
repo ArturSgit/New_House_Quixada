@@ -24,7 +24,7 @@ const CONTA_OPTIONS = [
 
 export default function Catalogo() {
   const { user } = useUser();
-  const [f, setF] = useState<any>({ maxPreco: 600, campus: '', faixaDistancia: '', contaInclusa: '', tags: [], bairro: '', latitude: null, longitude: null });
+  const [f, setF] = useState<any>({ maxPreco: 3000, limitarPreco: false, campus: '', faixaDistancia: '', contaInclusa: '', tags: [], bairro: '', latitude: null, longitude: null });
   const [rooms, setRooms] = useState<any[]>([]);
   const [favs, setFavs] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +34,8 @@ export default function Catalogo() {
   async function search(filters = f) {
     setLoading(true);
     setSearchError('');
-    const p = new URLSearchParams({ maxPreco: String(filters.maxPreco) });
+    const p = new URLSearchParams();
+    if (filters.limitarPreco) p.set('maxPreco', String(filters.maxPreco));
     if (filters.campus) p.set('campus', filters.campus);
     if (filters.faixaDistancia) p.set('faixaDistancia', filters.faixaDistancia);
     if (filters.bairro.trim()) p.set('bairro', filters.bairro.trim());
@@ -46,7 +47,8 @@ export default function Catalogo() {
     if (filters.tags.length) p.set('tags', filters.tags.join(','));
     if (user?.estiloVida?.length) p.set('estilo', user.estiloVida.join(','));
     try {
-      setRooms(await api(`/rooms?${p}`));
+      const query = p.toString();
+      setRooms(await api(`/rooms${query ? `?${query}` : ''}`));
     } catch (error) {
       setSearchError(error instanceof Error ? error.message : 'Não foi possível carregar os imóveis.');
       setRooms([]);
@@ -98,7 +100,6 @@ export default function Catalogo() {
     const next = { ...f, bairro: '', latitude: null, longitude: null };
     setF(next);
     setSelectedLocation(null);
-    search(next);
   }
 
   return (<>
@@ -148,8 +149,14 @@ export default function Catalogo() {
           onQueryChange={updateLocationQuery}
           onSelect={selectLocation}
         />
-        <div><label className="label">Valor máximo: R$ {f.maxPreco}</label>
-          <input type="range" min={200} max={1500} step={50} value={f.maxPreco} onChange={(e) => setF({ ...f, maxPreco: +e.target.value })} className="w-full" /></div>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-slate-300">
+            <input type="checkbox" checked={f.limitarPreco} onChange={(e) => setF({ ...f, limitarPreco: e.target.checked })} />
+            Filtrar por valor máximo
+          </label>
+          <label className="label" htmlFor="max-preco">Valor máximo: {f.limitarPreco ? `R$ ${f.maxPreco}` : 'Sem limite'}</label>
+          <input id="max-preco" type="range" min={0} max={3000} step={50} value={f.maxPreco} disabled={!f.limitarPreco} onChange={(e) => setF({ ...f, maxPreco: +e.target.value })} className="w-full disabled:opacity-40" />
+        </div>
         <fieldset className="space-y-2.5">
           <legend className="label">Contas inclusas</legend>
           <div className="grid grid-cols-2 gap-2">
@@ -172,7 +179,7 @@ export default function Catalogo() {
         </fieldset>
         <div><p className="label">Estilo de vida</p>
           <div className="flex flex-wrap gap-2">{TAGS.map((t) => <span key={t} onClick={() => setF({ ...f, tags: f.tags.includes(t) ? f.tags.filter((x: string) => x !== t) : [...f.tags, t] })} className={`chip ${f.tags.includes(t) ? 'chip-on' : ''}`}>{t}</span>)}</div></div>
-        <button className="btn-primary w-full" onClick={() => search()}>Aplicar Filtros</button>
+        <button className="btn-primary w-full" onClick={() => search()}>Filtrar anúncios</button>
       </aside>
       <section>
         <div className="mb-4 flex items-center justify-between"><h1 className="text-xl font-semibold">{loading ? 'Buscando...' : `${rooms.length} imóveis encontrados`}</h1><span className="text-sm text-slate-400">{selectedLocation ? 'Ordenado: mais próximos do local' : campusName ? `Ordenado: mais próximos do campus ${campusName}` : 'Ordenado: anúncios recentes'}</span></div>

@@ -25,6 +25,10 @@ export default function Dashboard() {
 
   const run = async (fn: () => Promise<any>) => { setErr(''); try { await fn(); load(); } catch (e: any) { setErr(e.message); } };
   const toggle = (r: any) => run(() => api(`/rooms/${r.id}/status`, { method: 'PATCH', json: { status: r.status === 'ATIVO' ? 'ALUGADO' : 'ATIVO' } }));
+  const remove = (r: any) => {
+    if (window.confirm(`Tem certeza que deseja excluir o anúncio "${r.titulo}"? Essa ação não pode ser desfeita.`))
+      run(() => api(`/rooms/${r.id}`, { method: 'DELETE' }));
+  };
   const answer = (id: string, status: string) => run(() => api(`/visits/${id}`, { method: 'PATCH', json: { status } }));
   const addStay = () => run(() => api('/stays', { json: stayForm }));
   const closeStay = (id: string) => run(() => api(`/stays/${id}/encerrar`, { method: 'PATCH' }));
@@ -45,7 +49,7 @@ export default function Dashboard() {
         <table className="w-full text-sm"><thead className="text-left text-slate-400"><tr><th className="py-2">Imóvel</th><th>Tipo de Vaga</th><th>Preço</th><th>Status</th><th>Controle Rápido</th></tr></thead><tbody>
           {rooms.map((r) => (<tr key={r.id} className="border-t border-line"><td className="py-3">{r.titulo}</td><td>{r.tipoVaga.replace('_', ' ')}</td><td>{brl(r.valorMensal)}</td>
             <td><span className={`badge ${BADGE[r.status]}`}>{LABEL[r.status]}</span>{r.motivoRejeicao && <div className="text-xs text-slate-400">{r.motivoRejeicao}</div>}</td>
-            <td>{['ATIVO', 'ALUGADO'].includes(r.status) && <button className="btn-ghost" onClick={() => toggle(r)}>{r.status === 'ATIVO' ? 'Marcar como Alugado' : 'Reativar Anúncio'}</button>}</td></tr>))}
+            <td className="space-x-2">{['ATIVO', 'ALUGADO'].includes(r.status) && <button className="btn-ghost" onClick={() => toggle(r)}>{r.status === 'ATIVO' ? 'Marcar como Alugado' : 'Reativar Anúncio'}</button>}<button className="btn-danger" onClick={() => remove(r)}>Excluir</button></td></tr>))}
           {rooms.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-500">Nenhum anúncio ainda.</td></tr>}
         </tbody></table>
       </section>
