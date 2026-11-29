@@ -1,0 +1,22 @@
+{
+  "student": {
+    "email": "estudante.teste@ufc.br",
+    "password": "Teste1234",
+    "nome": "Estudante Teste"
+  },
+  "owner": {
+    "email": "proprietario.teste@email.com",
+    "password": "Teste1234",
+    "nome": "Proprietário Teste"
+  },
+  "admin": {
+    "email": "admin@newhouse.com",
+    "password": "Admin1234",
+    "nome": "Administrador"
+  },
+  "room": {
+    "titulo": "Quarto Teste Automatizado",
+    "bairro": "Centro",
+    "valorMensal": 600
+  }
+}

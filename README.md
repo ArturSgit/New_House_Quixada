@@ -29,6 +29,7 @@ Anúncios auditados · Chat em tempo real · Avaliações bidirecionais · Filtr
 9. [🗄️ Banco de Dados](#-banco-de-dados)
 10. [📐 Modelo de Domínio](#-modelo-de-domínio)
 11. [📄 Especificação de Requisitos](#-especificação-de-requisitos)
+12. [🧪 Testes Automatizados (Cypress & Selenium)](#-testes-automatizados-cypress--selenium)
 
 ---
 
@@ -768,14 +769,144 @@ O geocoding de endereços digitados usa a **API Nominatim (OpenStreetMap)**, com
 
 ---
 
-## 👨‍💻 Equipe
+## 🧪 Testes Automatizados (Cypress & Selenium)
 
-| Nome | Papel |
-|---|---|
-| Alice Rodrigues Lima Caetano | Requisitos, Arquitetura, Coordenação |
-| João Victor Costa de Araújo | Desenvolvimento |
-| Antonio Savio do Nascimento Pinheiro | Desenvolvimento |
-| Ana Letícia Oliveira do Nascimento | Design, Desenvolvimento |
+O projeto conta com duas suítes complementares de testes automatizados **End-to-End (E2E)** para validar fluxos críticos de ponta a ponta (interface, rotas, regras de negócio, RBAC e responsividade):
+
+| Ferramenta | Linguagem / Runner | Foco Principal | Localização |
+|---|---|---|---|
+| **Cypress** | TypeScript / Node.js | Fluxos E2E rápidos no navegador com interceptação de rede (`cy.intercept`), comandos customizados e validação de estados de UI | `frontend/cypress/` |
+| **Selenium WebDriver** | Python / Pytest | Automação cross-browser real via ChromeDriver, validação de DOM, autenticação via `sessionStorage` e checagem de responsividade mobile | `tests/selenium/` |
+
+---
+
+### ⚙️ Como Funcionam os Testes
+
+1. **Isolamento por Teste:**
+   - No **Cypress** (`frontend/cypress/support/e2e.ts`), o `sessionStorage` é limpo automaticamente antes de cada caso (`beforeEach`), garantindo que nenhum token JWT vaze entre testes.
+   - No **Selenium** (`tests/selenium/conftest.py`), a fixture `driver` cria e encerra uma nova instância do Chrome (`scope="function"`) a cada teste.
+
+2. **Autenticação Rápida (`loginAs` / `login_as`):**
+   - Em vez de preencher o formulário de login em todos os testes, as suítes possuem helpers que fazem `POST /api/auth/login` diretamente na API e injetam o JWT em `window.sessionStorage.setItem('nh_token', token)`.
+   - Os fluxos de login pela interface são testados separadamente nas suítes de autenticação.
+
+3. **Interceptação e Mocks Controlados (Cypress):**
+   - Cenários que dependem de estados específicos (ex.: lista vazia no catálogo, usuário pendente no painel admin, moradia encerrada para avaliação ou proprietário não verificado) utilizam `cy.intercept()` para simular respostas determinísticas da API sem sujar o banco de dados.
+
+4. **Pré-requisito de Execução:**
+   - Para rodar as suítes contra a aplicação real, suba o ambiente antes (`docker compose up` ou backend + frontend locais) com o frontend em `http://localhost:3000` e a API em `http://localhost:3002/api`.
+
+---
+
+### 📂 Estrutura dos Arquivos de Teste
+
+```text
+├── frontend/
+│   ├── cypress.config.ts                       # Configuração baseUrl, viewport, env e timeouts
+│   └── cypress/
+│       ├── fixtures/
+│       │   └── users.json                      # Credenciais e dados de massa de teste
+│       ├── support/
+│       │   ├── commands.ts                     # Comandos: loginAs, loginWithCredentials, logout, getByTestId
+│       │   └── e2e.ts                          # Hooks globais e limpeza de sessionStorage
+│       └── e2e/
+│           ├── 01_autenticacao.cy.ts           # Cadastro, login, mensagens genéricas, RBAC, logout
+│           ├── 02_catalogo_busca.cy.ts         # Filtros de preço, campus, raio, contas, tags, mapa
+│           ├── 03_favoritos.cy.ts              # Favoritar, listar, remover e proteção de rota
+│           ├── 04_chat_mensagens.cy.ts         # Iniciar conversa, histórico, envio, badge não lidas
+│           ├── 05_visitas.cy.ts                # Solicitar presencial/vídeo, aceitar e recusar
+│           ├── 06_proprietario.cy.ts           # Dashboard, fotos obrigatórias, preço, status, exclusão
+│           ├── 07_admin.cy.ts                  # KPIs, aprovar/recusar usuário, aprovar anúncio, denúncias
+│           └── 08_avaliacoes_denuncias.cy.ts   # Denunciar anúncio, avaliar imóvel e avaliar inquilino
+│
+└── tests/
+    └── selenium/
+        ├── requirements.txt                    # selenium, pytest, webdriver-manager, requests
+        ├── conftest.py                         # Fixtures driver, wait e login_as
+        ├── test_01_autenticacao.py             # Login, erro genérico, cadastro, redirecionamento
+        ├── test_02_catalogo_busca.py           # Catálogo, preço, campus UFC, Leaflet e mobile <768px
+        ├── test_03_favoritos_visitas.py        # Favoritos e agendamento de visita presencial
+        ├── test_04_proprietario_admin.py       # Dashboard proprietário, validação fotos e RBAC admin
+        └── test_05_avaliacoes_denuncias.py     # Mensagens, avaliações e botão de denúncia
+```
+
+---
+
+### 📊 Cobertura dos Casos de Teste
+
+#### Suíte Cypress (55 casos)
+
+| Arquivo | IDs | O que valida |
+|---|---|---|
+| `01_autenticacao.cy.ts` | `CT-AUTH-01` a `CT-AUTH-10` | Cadastro estudante/proprietário (`EM_ANALISE`), senha fraca, e-mail duplicado, login válido, erro genérico (`RF003`), proteção de rotas (`/favoritos`, `/admin`) e logout |
+| `02_catalogo_busca.cy.ts` | `CT-CAT-01` a `CT-CAT-10` | Listagem, filtro por preço máximo (`RF010`), campus/raio (`RF011`), contas inclusas, tags (`RF012`), lista vazia, detalhe, mapa Leaflet e avaliações |
+| `03_favoritos.cy.ts` | `CT-FAV-01` a `CT-FAV-05` | Adicionar favorito, destaque visual, remover favorito, redirecionamento sem login e dados do card |
+| `04_chat_mensagens.cy.ts` | `CT-MSG-01` a `CT-MSG-07` | Iniciar conversa no anúncio, listar conversas, carregar histórico, enviar mensagem, bloquear envio vazio, badge de não lidas e visão do proprietário |
+| `05_visitas.cy.ts` | `CT-VIS-01` a `CT-VIS-07` | Agendar visita `PRESENCIAL` e `VIDEO`, validação de data obrigatória, listagem do estudante e aceite/recusa pelo proprietário |
+| `06_proprietario.cy.ts` | `CT-PROP-01` a `CT-PROP-08` | Dashboard de quartos, validação de fotos obrigatórias (`RF007`), bloqueio de não verificado, edição de preço (`RF008`), alternância `ATIVO`/`ALUGADO` (`RF009`) e exclusão |
+| `07_admin.cy.ts` | `CT-ADM-01` a `CT-ADM-05` | KPIs, aprovação e recusa de documentos (`RF022`), aprovação de anúncios (`RF023`) e resolução de denúncias (`RF024`) |
+| `08_avaliacoes_denuncias.cy.ts` | `CT-REV-01` a `CT-REV-03` | Denúncia de anúncio (`RF021`), avaliação do imóvel pelo estudante (`RF019`) e avaliação do inquilino pelo proprietário (`RF020`) |
+
+#### Suíte Selenium (19 casos)
+
+| Arquivo | IDs | O que valida |
+|---|---|---|
+| `test_01_autenticacao.py` | `CT-SEL-AUTH-01` a `05` | Carregamento da tela de login, erro genérico, login com gravação de JWT no `sessionStorage`, cadastro de estudante e redirecionamento sem token |
+| `test_02_catalogo_busca.py` | `CT-SEL-CAT-01` a `05` | Renderização de cards, filtro por preço máximo, distância PostGIS por campus UFC, mapa Leaflet no detalhe e responsividade mobile `375x812` (`RNF002`) |
+| `test_03_favoritos_visitas.py` | `CT-SEL-FAV-01`, `CT-SEL-VIS-01` | Favoritar imóvel e solicitar visita presencial |
+| `test_04_proprietario_admin.py` | `CT-SEL-PROP-01/02`, `CT-SEL-ADM-01/02` | Dashboard do proprietário, bloqueio sem fotos, painel de KPIs do admin e bloqueio RBAC para estudante |
+| `test_05_avaliacoes_denuncias.py` | `CT-SEL-MSG-01`, `CT-SEL-REV-01`, `CT-SEL-REP-01` | Acesso ao painel de mensagens, página de avaliações e presença do botão de denúncia |
+
+---
+
+### ▶️ Como Executar os Testes
+
+#### 1. Executando com Cypress
+
+```bash
+cd frontend
+
+# Instale o Cypress (caso ainda não esteja instalado no package.json)
+npm install --save-dev cypress
+
+# Modo interativo (abre a interface gráfica do Cypress)
+npx cypress open
+
+# Modo headless (terminal / CI — executa todas as specs)
+npx cypress run
+
+# Executar apenas uma spec específica
+npx cypress run --spec "cypress/e2e/01_autenticacao.cy.ts"
+```
+
+> **Dica:** para apontar para outra URL ou porta, sobrescreva com `--config baseUrl=http://localhost:3000 --env apiUrl=http://localhost:3002/api`.
+
+---
+
+#### 2. Executando com Selenium (Python + Pytest)
+
+```bash
+cd tests/selenium
+
+# Crie e ative um ambiente virtual (recomendado)
+python3 -m venv .venv
+source .venv/bin/activate        # Linux/macOS
+# .venv\Scripts\activate         # Windows
+
+# Instale as dependências (Selenium, Pytest, WebDriver Manager e Requests)
+pip install -r requirements.txt
+
+# Execute todos os testes em modo headless (padrão)
+pytest -v
+
+# Execute vendo o navegador abrir na tela
+HEADLESS=false pytest -v
+
+# Execute um arquivo específico
+pytest -v test_02_catalogo_busca.py
+```
+
+> **Variáveis opcionais do Selenium:** `E2E_BASE_URL` (padrão `http://localhost:3000`), `E2E_API_URL` (padrão `http://localhost:3002/api`), `TEST_STUDENT_EMAIL`, `TEST_STUDENT_PASS`, `TEST_OWNER_EMAIL`, `TEST_OWNER_PASS`, `TEST_ADMIN_EMAIL`, `TEST_ADMIN_PASS`.
 
 ---
 
