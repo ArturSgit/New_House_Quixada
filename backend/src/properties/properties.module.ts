@@ -313,7 +313,8 @@ export class PropertiesService {
     const p = r.property;
     return {
       ...this.card(r),
-      descricao: p.descricao, endereco: p.endereco, numero: p.numero, cep: p.cep, especificacoes: p.especificacoes ?? {},
+      descricao: p.descricao, endereco: p.endereco, numero: p.numero, cep: p.cep,
+      latitude: p.latitude, longitude: p.longitude, especificacoes: p.especificacoes ?? {},
       regras: p.regras ?? [], fotos: p.fotos,
       owner: { id: p.owner.id, nome: p.owner.nome, verificado: p.owner.statusVerificacao === 'VERIFICADO' },
       avaliacaoMedia: revs.length ? revs.reduce((s, x) => s + x.nota, 0) / revs.length : null,

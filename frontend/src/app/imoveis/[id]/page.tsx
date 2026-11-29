@@ -1,13 +1,35 @@
 'use client';
-import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import Modal from '@/components/Modal';
-import { api, brl, dist } from '@/lib/api';
+import { api, brl } from '@/lib/api';
 import { formatPropertySpecifications } from '@/lib/property-specifications';
 import { useUser } from '@/lib/useUser';
 
 const MOTIVOS = ['Fotos falsas / suspeita de golpe', 'Valor abusivo ou divergente', 'Discriminação / regras ilegais', 'Informações inconsistentes', 'Outro motivo'];
+const PHOTO_LABELS: Record<string, string> = {
+  capa: 'Foto de capa',
+  quarto: 'Fotos dos quartos',
+  banheiro: 'Fotos dos banheiros',
+  cozinha: 'Fotos da cozinha',
+  sala: 'Fotos da sala',
+  garagem: 'Fotos da garagem',
+  despensa: 'Fotos da despensa',
+  quintal: 'Fotos do quintal',
+  fachada: 'Fotos da fachada',
+  areasComuns: 'Fotos das áreas comuns',
+};
+const PropertyLocationMap = dynamic(() => import('@/components/LocationMap'), {
+  ssr: false,
+  loading: () => <div className="grid h-full place-items-center text-sm text-slate-400">Carregando mapa...</div>,
+});
+
+function formatDistance(meters?: number | null) {
+  if (meters == null) return '—';
+  return meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`;
+}
 
 export default function Detalhes() {
   const { id } = useParams<{ id: string }>();
@@ -20,14 +42,25 @@ export default function Detalhes() {
   const [d, setD] = useState({ motivo: MOTIVOS[0], detalhes: '' });
 
   useEffect(() => { api(`/rooms/${id}`).then(setR).catch(() => setR(false)); }, [id]);
+  const photoGroups = useMemo(
+    () => Object.entries(r?.fotos ?? {}).filter(([, images]) => Array.isArray(images) && images.length > 0),
+    [r],
+  );
+  const propertyLocation = useMemo(() => {
+    if (!r || r === false || r.latitude == null || r.longitude == null) return null;
+    const address = [r.endereco, r.numero, r.bairro, 'Quixadá'].filter(Boolean).join(', ');
+    return {
+      label: address,
+      searchText: r.bairro || address,
+      latitude: Number(r.latitude),
+      longitude: Number(r.longitude),
+    };
+  }, [r]);
+  const mapLocations = useMemo(() => propertyLocation ? [propertyLocation] : [], [propertyLocation]);
   if (r === false) return <><Navbar user={user} /><p className="p-10 text-center">Anúncio indisponível.</p></>;
   if (!r) return <><Navbar user={user} /><p className="p-10 text-center">Carregando...</p></>;
 
   const needLogin = () => { if (!user) { router.push('/login'); return true; } return false; };
-  const photos = [
-    ...(r.fotos?.capa ?? []),
-    ...Object.entries(r.fotos ?? {}).filter(([group]) => group !== 'capa').flatMap(([, images]) => images as string[]),
-  ];
   const specifications = formatPropertySpecifications(r.tipoImovel, r.especificacoes ?? {});
 
   async function chat() {
@@ -49,11 +82,58 @@ export default function Detalhes() {
     <Navbar user={user} />
     <div className="mx-auto grid max-w-[1200px] grid-cols-[1fr_360px] gap-8 px-6 py-8">
       <div className="space-y-6">
-        <div className="grid grid-cols-4 grid-rows-2 gap-2 h-[380px] overflow-hidden rounded-xl">
-          {photos.slice(0, 5).map((p, i) => <img key={p} src={p} alt="" className={`h-full w-full object-cover ${i === 0 ? 'col-span-2 row-span-2' : ''}`} />)}
-        </div>
+        {photoGroups.length > 0 ? (
+          <div className="space-y-5">
+            {photoGroups.map(([group, images]) => {
+              const label = PHOTO_LABELS[group] ?? `Fotos de ${group}`;
+              return (
+                <section key={group} className="card space-y-3">
+                  <h2 className="font-semibold">{label}</h2>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {(images as string[]).map((photo, index) => (
+                      <a
+                        key={`${photo}-${index}`}
+                        href={photo}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="space-y-1"
+                        aria-label={`Abrir ${label.toLowerCase()} — foto ${index + 1}`}
+                      >
+                        <img
+                          src={photo}
+                          alt={`${label} — foto ${index + 1}`}
+                          className="aspect-[4/3] w-full rounded-lg object-cover"
+                        />
+                        <span className="text-xs text-slate-400">Foto {index + 1}</span>
+                      </a>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : <p className="card text-sm text-slate-400">Fotos ainda não disponíveis.</p>}
         <h1 className="text-2xl font-bold">{r.titulo} · {r.nome}</h1>
         <p className="text-slate-400">{r.endereco}{r.numero ? `, ${r.numero}` : ''} — {r.bairro}{r.cep ? ` · CEP ${r.cep}` : ''}</p>
+        {propertyLocation && (
+          <section className="card space-y-3">
+            <div>
+              <h2 className="font-semibold">Localização no mapa</h2>
+              <p className="text-sm text-slate-400">{propertyLocation.label}</p>
+            </div>
+            <div className="relative z-0 h-72 overflow-hidden rounded-lg border border-line">
+              <PropertyLocationMap locations={mapLocations} selected={propertyLocation} onSelect={() => {}} />
+            </div>
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${propertyLocation.latitude}&mlon=${propertyLocation.longitude}#map=16/${propertyLocation.latitude}/${propertyLocation.longitude}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm text-primary hover:underline"
+            >
+              Abrir localização no OpenStreetMap
+            </a>
+          </section>
+        )}
         {r.descricao?.trim() && (
           <section className="card space-y-2">
             <h2 className="font-semibold">Descrição do imóvel</h2>
@@ -84,7 +164,14 @@ export default function Detalhes() {
       </div>
       <aside className="card sticky top-24 h-fit space-y-4">
         <div className="text-3xl font-bold">{brl(r.valorMensal)}<span className="text-sm font-normal text-slate-400">/mês</span></div>
-        <p className="text-sm text-slate-300">{dist(r.distanciaM)}</p>
+        <section className="space-y-2 rounded-lg bg-bg p-3">
+          <h2 className="text-sm font-semibold">Distâncias em linha reta</h2>
+          <dl className="space-y-1 text-xs text-slate-300">
+            <div className="flex justify-between gap-3"><dt>FECLESC / UECE</dt><dd>{formatDistance(r.distanciasM?.UECE)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>UFC - Campus Quixadá</dt><dd>{formatDistance(r.distanciasM?.UFC)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Rodoviária</dt><dd>{formatDistance(r.distanciasM?.RODOVIARIA)}</dd></div>
+          </dl>
+        </section>
         <div className="rounded-lg bg-bg p-3 text-sm">{r.owner.nome} {r.owner.verificado && <span className="badge bg-ok/20 text-ok ml-1">✓ Proprietário Verificado</span>}</div>
         {msg && <p className="rounded-lg bg-primary/15 p-3 text-sm">{msg}</p>}
         {(!user || user.role === 'ESTUDANTE') && (<>
