@@ -7,7 +7,7 @@ import { api, brl } from '@/lib/api';
 import { useUser } from '@/lib/useUser';
 
 const BADGE: Record<string, string> = { ATIVO: 'bg-ok/20 text-ok', ALUGADO: 'bg-slate-500/30 text-slate-300', EM_ANALISE: 'bg-warn/20 text-warn', OCULTO: 'bg-danger/20 text-danger', REJEITADO: 'bg-danger/20 text-danger' };
-const LABEL: Record<string, string> = { ATIVO: 'Disponível', ALUGADO: 'Alugado (Pausado)', EM_ANALISE: 'Em Análise', OCULTO: 'Oculto (denúncia)', REJEITADO: 'Rejeitado' };
+const LABEL: Record<string, string> = { ATIVO: 'Disponível', ALUGADO: 'Alugado (Pausado)', EM_ANALISE: 'Aguardando aprovação', OCULTO: 'Oculto (denúncia)', REJEITADO: 'Rejeitado' };
 
 export default function Dashboard() {
   const { user } = useUser(['PROPRIETARIO']);
@@ -34,6 +34,11 @@ export default function Dashboard() {
     <div className="mx-auto max-w-[1200px] space-y-8 px-6 py-8">
       {user && user.statusVerificacao !== 'VERIFICADO' && <p className="rounded-lg bg-warn/15 p-4 text-sm text-warn">Seu cadastro ainda não foi verificado. Você poderá criar anúncios após a aprovação do administrador.{user.motivoRecusa && ` Motivo: ${user.motivoRecusa}`}</p>}
       {err && <p role="alert" className="rounded-lg bg-danger/15 p-3 text-sm text-danger">{err}</p>}
+      {rooms.some((room) => room.status === 'EM_ANALISE') && (
+        <p role="status" className="rounded-lg bg-warn/15 p-4 text-sm text-warn">
+          Seu anúncio foi enviado e está aguardando aprovação da equipe. Ele só aparecerá no catálogo após a aprovação.
+        </p>
+      )}
 
       <section className="card">
         <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Meus Anúncios</h2><Link href="/proprietario/novo" className="btn-primary">+ Criar Anúncio</Link></div>
