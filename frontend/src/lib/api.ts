@@ -1,10 +1,21 @@
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
 export const WS = process.env.NEXT_PUBLIC_WS_URL ?? 'http://localhost:3001';
 
-// NOTE: localStorage é simples para o MVP; em produção prefira cookie httpOnly (mitiga XSS).
-export const getToken = () => (typeof window === 'undefined' ? null : localStorage.getItem('nh_token'));
-export const setToken = (t: string) => localStorage.setItem('nh_token', t);
-export const clearToken = () => localStorage.removeItem('nh_token');
+// sessionStorage is isolated per tab, unlike localStorage shared by every tab.
+const TOKEN_KEY = 'nh_token';
+export const getToken = () => {
+  if (typeof window === 'undefined') return null;
+  window.localStorage.removeItem(TOKEN_KEY);
+  return window.sessionStorage.getItem(TOKEN_KEY);
+};
+export const setToken = (t: string) => {
+  window.sessionStorage.setItem(TOKEN_KEY, t);
+  window.localStorage.removeItem(TOKEN_KEY);
+};
+export const clearToken = () => {
+  window.sessionStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(TOKEN_KEY);
+};
 
 export async function api<T = any>(path: string, opts: { method?: string; json?: any } = {}): Promise<T> {
   const token = getToken();
