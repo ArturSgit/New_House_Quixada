@@ -54,6 +54,12 @@ export default function Detalhes() {
         </div>
         <h1 className="text-2xl font-bold">{r.titulo} · {r.nome}</h1>
         <p className="text-slate-400">{r.endereco}{r.numero ? `, ${r.numero}` : ''} — {r.bairro}{r.cep ? ` · CEP ${r.cep}` : ''}</p>
+        {r.descricao?.trim() && (
+          <section className="card space-y-2">
+            <h2 className="font-semibold">Descrição do imóvel</h2>
+            <p className="whitespace-pre-wrap text-sm text-slate-300">{r.descricao}</p>
+          </section>
+        )}
         <div className="flex flex-wrap gap-2">
           <span className="badge bg-line">{r.tipoImovel}</span>
           <span className="badge bg-primary/20 text-primary">{r.tipoVaga.replace('_', ' ')}</span>

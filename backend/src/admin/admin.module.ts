@@ -49,7 +49,7 @@ export class AdminService {
   async pendingRooms() {
     const rows = await this.rooms.find({ where: { status: 'EM_ANALISE' }, relations: ['property', 'property.owner'] });
     return rows.map((r) => ({ id: r.id, titulo: `${r.property.titulo} - ${r.nome}`, proprietario: r.property.owner.nome,
-      tipoImovel: r.property.tipoImovel, endereco: r.property.endereco, numero: r.property.numero, cep: r.property.cep,
+      tipoImovel: r.property.tipoImovel, descricao: r.property.descricao, endereco: r.property.endereco, numero: r.property.numero, cep: r.property.cep,
       especificacoes: r.property.especificacoes, bairro: r.property.bairro, contas: r.property.contasInclusas,
       regras: r.property.regras, valorMensal: r.valorMensal, fotos: r.property.fotos }));
   }

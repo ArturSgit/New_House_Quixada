@@ -168,6 +168,7 @@ function requiredPhotoGroups(tipoImovel: string, specs: PropertySpecificationsDt
 }
 class CreatePropertyDto {
   @IsString() @IsNotEmpty() @MaxLength(120) titulo: string;
+  @IsOptional() @IsString() descricao?: string;
   @IsIn(['Casa', 'Kitnet', 'Apartamento', 'Quarto']) tipoImovel: string;
   @IsString() @IsNotEmpty() endereco: string;
   @IsString() @IsNotEmpty() @MaxLength(20) numero: string;
@@ -312,7 +313,7 @@ export class PropertiesService {
     const p = r.property;
     return {
       ...this.card(r),
-      endereco: p.endereco, numero: p.numero, cep: p.cep, especificacoes: p.especificacoes ?? {},
+      descricao: p.descricao, endereco: p.endereco, numero: p.numero, cep: p.cep, especificacoes: p.especificacoes ?? {},
       regras: p.regras ?? [], fotos: p.fotos,
       owner: { id: p.owner.id, nome: p.owner.nome, verificado: p.owner.statusVerificacao === 'VERIFICADO' },
       avaliacaoMedia: revs.length ? revs.reduce((s, x) => s + x.nota, 0) / revs.length : null,

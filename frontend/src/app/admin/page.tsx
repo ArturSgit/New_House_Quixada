@@ -44,6 +44,7 @@ export default function Admin() {
           <h3 className="font-medium">{sel.titulo}</h3>
           <div className="grid grid-cols-2 gap-2">{Object.values(sel.fotos ?? {}).flat().map((p: any) => <img key={p} src={p} alt="" className="rounded-lg object-cover" />)}</div>
           <p className="text-xs text-slate-400">{sel.tipoImovel} · {sel.endereco}{sel.numero ? `, ${sel.numero}` : ''} — {sel.bairro}{sel.cep ? ` · CEP ${sel.cep}` : ''}</p>
+          {sel.descricao?.trim() && <p className="whitespace-pre-wrap text-sm text-slate-300">{sel.descricao}</p>}
           {formatPropertySpecifications(sel.tipoImovel, sel.especificacoes ?? {}).length > 0 && (
             <p className="text-xs text-slate-300">
               {formatPropertySpecifications(sel.tipoImovel, sel.especificacoes ?? {}).map(([label, value]) => `${label}: ${value}`).join(' · ')}

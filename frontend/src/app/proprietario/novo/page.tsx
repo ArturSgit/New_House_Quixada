@@ -43,6 +43,7 @@ type Specifications = {
 };
 type PropertyForm = {
   titulo: string;
+  descricao: string;
   tipoImovel: PropertyType;
   endereco: string;
   numero: string;
@@ -99,6 +100,7 @@ function requiredPhotoGroups(type: PropertyType, specs: Specifications): PhotoGr
 
 const INITIAL_FORM: PropertyForm = {
   titulo: '',
+  descricao: '',
   tipoImovel: 'Casa',
   endereco: '',
   numero: '',
@@ -274,6 +276,7 @@ export default function NovoImovel() {
       await api('/properties', {
         json: {
           titulo: f.titulo.trim(),
+          descricao: f.descricao.trim(),
           tipoImovel: f.tipoImovel,
           endereco: f.endereco.trim(),
           numero: f.numero.trim(),
@@ -361,6 +364,18 @@ export default function NovoImovel() {
               <div>
                 <label className="label" htmlFor="titulo">Título do anúncio</label>
                 <input id="titulo" className="input" maxLength={120} value={f.titulo} onChange={(event) => set('titulo', event.target.value)} />
+              </div>
+              <div>
+                <label className="label" htmlFor="descricao">Descrição do anúncio</label>
+                <textarea
+                  id="descricao"
+                  className="input"
+                  rows={6}
+                  placeholder="Conte mais sobre o imóvel e o que ele oferece."
+                  value={f.descricao}
+                  onChange={(event) => set('descricao', event.target.value)}
+                />
+                <p className="mt-1 text-xs text-slate-400">Sem limite de caracteres.</p>
               </div>
               <div>
                 <label className="label" htmlFor="tipoImovel">Tipo de imóvel</label>

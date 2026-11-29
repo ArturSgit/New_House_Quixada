@@ -36,6 +36,7 @@ export class Property {
   @ManyToOne(() => User) @JoinColumn({ name: 'ownerId' }) owner: User;
   @Column() ownerId: string;
   @Column() titulo: string;
+  @Column('text', { nullable: true }) descricao: string | null;
   @Column() tipoImovel: string;
   @Column() endereco: string;
   @Column({ nullable: true }) numero: string;
