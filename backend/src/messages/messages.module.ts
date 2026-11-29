@@ -5,9 +5,9 @@ import { ConnectedSocket, MessageBody, OnGatewayConnection, SubscribeMessage,
   WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { IsString } from 'class-validator';
-import { Conversation, Message, Room } from '../entities';
+import { Conversation, Message, Room, Visit } from '../entities';
 import { AuthGuard, CurrentUser, Roles } from '../common/auth';
 import { getFrontendOriginPolicy } from '../common/frontend-origins';
 
@@ -19,6 +19,7 @@ export class MessagesService {
     @InjectRepository(Conversation) private convs: Repository<Conversation>,
     @InjectRepository(Message) private msgs: Repository<Message>,
     @InjectRepository(Room) private rooms: Repository<Room>,
+    @InjectRepository(Visit) private visits: Repository<Visit>,
   ) {}
 
   // RF014: "Conversar com Proprietário"
@@ -39,11 +40,16 @@ export class MessagesService {
       const last = await this.msgs.findOne({ where: { conversationId: c.id }, order: { createdAt: 'DESC' } });
       const naoLidas = await this.msgs.createQueryBuilder('m')
         .where('m.conversationId = :id AND m.senderId <> :u AND m.lido = false', { id: c.id, u: userId }).getCount();
+      const agendamento = await this.visits.findOne({
+        where: { roomId: c.roomId, studentId: c.studentId, status: In(['PENDENTE', 'ACEITA']) },
+        order: { createdAt: 'DESC' },
+      });
       out.push({
         id: c.id, roomId: c.roomId, imovel: `${c.room.property.titulo} - ${c.room.nome}`, valor: c.room.valorMensal,
         // Contato pessoal não é exposto: só o nome do outro participante
         outro: userId === c.studentId ? c.owner.nome : c.student.nome,
         outroFotoPerfil: userId === c.studentId ? c.owner.fotoPerfil : c.student.fotoPerfil,
+        agendamento: agendamento ? { data: agendamento.data, horario: agendamento.horario, status: agendamento.status } : null,
         ultima: last?.texto ?? '', em: last?.createdAt ?? c.createdAt, naoLidas,
       });
     }
@@ -110,7 +116,7 @@ export class MessagesController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Conversation, Message, Room])],
+  imports: [TypeOrmModule.forFeature([Conversation, Message, Room, Visit])],
   controllers: [MessagesController],
   providers: [MessagesService, ChatGateway],
 })

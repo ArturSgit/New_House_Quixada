@@ -196,7 +196,12 @@ export class PropertiesService {
     @InjectRepository(Review) private reviews: Repository<Review>,
   ) {}
 
-  private card(r: Room, dist?: number, estilo?: string[]) {
+  private card(
+    r: Room,
+    dist?: number,
+    estilo?: string[],
+    rating?: { media: number | null; total: number },
+  ) {
     const p = r.property;
     const traits = [...(p.tags ?? []), ...(p.regras ?? [])];
     return {
@@ -212,6 +217,8 @@ export class PropertiesService {
       },
       verificado: p.owner?.statusVerificacao === 'VERIFICADO',
       compat: estilo?.length ? Math.round((estilo.filter((e) => traits.includes(e)).length / estilo.length) * 100) : null,
+      avaliacaoMedia: rating?.media ?? null,
+      totalAvaliacoes: rating?.total ?? 0,
     };
   }
 
@@ -303,21 +310,47 @@ export class PropertiesService {
     qb.orderBy(location ? 'dist' : 'r.createdAt', location ? 'ASC' : 'DESC');
     const { entities, raw } = await qb.getRawAndEntities();
     const estilo = q.estilo?.split(',').filter(Boolean);
-    return entities.map((r) => this.card(r, location ? Number(raw.find((x) => x.r_id === r.id)?.dist) : undefined, estilo));
+    const ratingsByRoom = await this.roomRatings(entities.map((r) => r.id));
+    return entities.map((r) => this.card(
+      r,
+      location ? Number(raw.find((x) => x.r_id === r.id)?.dist) : undefined,
+      estilo,
+      ratingsByRoom.get(r.id),
+    ));
+  }
+
+  private async roomRatings(roomIds: string[]) {
+    const out = new Map<string, { media: number | null; total: number }>();
+    if (!roomIds.length) return out;
+    const rows = await this.reviews.createQueryBuilder('rev')
+      .select('rev.roomId', 'roomId')
+      .addSelect('AVG(rev.nota)', 'media')
+      .addSelect('COUNT(rev.id)', 'total')
+      .where('rev.roomId IN (:...roomIds) AND rev.alvo = :alvo', { roomIds, alvo: 'IMOVEL' })
+      .groupBy('rev.roomId')
+      .getRawMany();
+    for (const row of rows) {
+      out.set(row.roomId, {
+        media: row.media != null ? Number(row.media) : null,
+        total: Number(row.total ?? 0),
+      });
+    }
+    return out;
   }
 
   async detail(id: string) {
     const r = await this.rooms.findOne({ where: { id }, relations: ['property', 'property.owner'] });
     if (!r || r.status === 'OCULTO' || r.status === 'REJEITADO') throw new NotFoundException();
     const revs = await this.reviews.find({ where: { roomId: id, alvo: 'IMOVEL' }, order: { createdAt: 'DESC' } });
+    const avaliacaoMedia = revs.length ? revs.reduce((s, x) => s + x.nota, 0) / revs.length : null;
     const p = r.property;
     return {
-      ...this.card(r),
+      ...this.card(r, undefined, undefined, { media: avaliacaoMedia, total: revs.length }),
       descricao: p.descricao, endereco: p.endereco, numero: p.numero, cep: p.cep,
       latitude: p.latitude, longitude: p.longitude, especificacoes: p.especificacoes ?? {},
       regras: p.regras ?? [], fotos: p.fotos,
       owner: { id: p.owner.id, nome: p.owner.nome, verificado: p.owner.statusVerificacao === 'VERIFICADO' },
-      avaliacaoMedia: revs.length ? revs.reduce((s, x) => s + x.nota, 0) / revs.length : null,
+      avaliacaoMedia,
       avaliacoes: revs.map((x) => ({ nota: x.nota, comentario: x.comentario, em: x.createdAt })),
     };
   }

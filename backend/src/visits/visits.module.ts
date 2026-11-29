@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException,
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException,
   Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,7 +10,7 @@ class CreateVisitDto {
   @IsString() roomId: string;
   @IsIn(['PRESENCIAL', 'VIDEO']) tipo: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/) data: string;
-  @Matches(/^\d{2}:\d{2}$/) horario: string;
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) horario: string;
   @IsOptional() @IsString() observacao?: string;
 }
 class AnswerDto { @IsIn(['ACEITA', 'RECUSADA']) status: string; }
@@ -29,9 +29,10 @@ export class VisitsService {
   async mine(userId: string) {
     const rows = await this.visits.find({
       where: [{ studentId: userId }, { ownerId: userId }],
-      relations: ['room', 'room.property', 'student'], order: { createdAt: 'DESC' },
+      relations: ['room', 'room.property', 'room.property.owner', 'student'], order: { createdAt: 'DESC' },
     });
     return rows.map((v) => ({ id: v.id, titulo: `${v.room?.property?.titulo} - ${v.room?.nome}`, estudante: v.student?.nome,
+      roomId: v.roomId, proprietario: v.room?.property?.owner?.nome,
       tipo: v.tipo, data: v.data, horario: v.horario, observacao: v.observacao, status: v.status, ownerId: v.ownerId }));
   }
 
@@ -39,6 +40,7 @@ export class VisitsService {
     const v = await this.visits.findOneBy({ id });
     if (!v) throw new NotFoundException();
     if (v.ownerId !== ownerId) throw new ForbiddenException();
+    if (v.status !== 'PENDENTE') throw new BadRequestException('Esta solicitação já foi respondida');
     v.status = status; // RF015: ao aceitar, fica na agenda (TODO: lembretes automáticos via job)
     return this.visits.save(v);
   }

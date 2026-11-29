@@ -23,6 +23,7 @@ export default function PropertyCard({ r, fav, onFav, distanceOrigin = 'da UFC' 
             </p>
           )}
           {r.compat != null && <span className="badge bg-ok/20 text-ok">{r.compat}% compatível</span>}
+          {r.totalAvaliacoes > 0 && r.avaliacaoMedia != null && <span className="badge bg-warn/20 text-warn">★ {Number(r.avaliacaoMedia).toFixed(1)} ({r.totalAvaliacoes})</span>}
           {r.verificado && <span className="badge bg-primary/20 text-primary">✓ Verificado</span>}
         </div>
       </div>

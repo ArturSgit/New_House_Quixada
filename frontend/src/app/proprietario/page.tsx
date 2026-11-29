@@ -14,6 +14,7 @@ export default function Dashboard() {
   const [rooms, setRooms] = useState<any[]>([]);
   const [visits, setVisits] = useState<any[]>([]);
   const [stays, setStays] = useState<any[]>([]);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const [stayForm, setStayForm] = useState({ roomId: '', emailEstudante: '' });
   const [review, setReview] = useState<any>(null);
   const [err, setErr] = useState('');
@@ -21,7 +22,24 @@ export default function Dashboard() {
   const load = () => {
     api('/properties/mine').then(setRooms); api('/visits/mine').then(setVisits); api('/stays/mine').then(setStays);
   };
-  useEffect(() => { if (user) load(); }, [user?.id]); // eslint-disable-line
+  useEffect(() => {
+    if (!user) return;
+    load();
+    const refreshUnread = () => {
+      api<{ count: number }>('/conversations/unread-count')
+        .then(({ count }) => setUnreadMessages(count))
+        .catch((error) => console.error('Não foi possível atualizar a contagem de mensagens não lidas.', error));
+    };
+    const interval = window.setInterval(refreshUnread, 30000);
+    window.addEventListener('focus', refreshUnread);
+    window.addEventListener('messages:read', refreshUnread);
+    refreshUnread();
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshUnread);
+      window.removeEventListener('messages:read', refreshUnread);
+    };
+  }, [user?.id]); // eslint-disable-line
 
   const run = async (fn: () => Promise<any>) => { setErr(''); try { await fn(); load(); } catch (e: any) { setErr(e.message); } };
   const toggle = (r: any) => run(() => api(`/rooms/${r.id}/status`, { method: 'PATCH', json: { status: r.status === 'ATIVO' ? 'ALUGADO' : 'ATIVO' } }));
@@ -33,9 +51,33 @@ export default function Dashboard() {
   const addStay = () => run(() => api('/stays', { json: stayForm }));
   const closeStay = (id: string) => run(() => api(`/stays/${id}/encerrar`, { method: 'PATCH' }));
 
+  const activeRoomsCount = rooms.filter((room) => room.status === 'ATIVO').length;
+  const pendingVisitsCount = visits.filter((visit) => visit.status === 'PENDENTE').length;
+
   return (<>
     <Navbar user={user} />
     <div className="mx-auto max-w-[1200px] space-y-8 px-6 py-8">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-bold">Seu espaço, bem administrado</h1>
+        <p className="text-sm text-slate-400">Acompanhe anúncios, visitas e novas conversas.</p>
+        <div className="grid gap-3 pt-2 sm:grid-cols-3">
+          <div className="card">
+            <p className="text-sm text-slate-400">Anúncios ativos</p>
+            <p className="text-2xl font-bold">{activeRoomsCount}</p>
+          </div>
+          <Link href="/visitas" className="card transition hover:border-primary/60">
+            <p className="text-sm text-slate-400">Visitas pendentes</p>
+            <p className={`text-2xl font-bold ${pendingVisitsCount > 0 ? 'text-warn' : ''}`}>{pendingVisitsCount}</p>
+          </Link>
+          <Link href="/mensagens" className="card transition hover:border-primary/60">
+            <p className="text-sm text-slate-400">Novas mensagens</p>
+            <div className="flex items-center gap-2">
+              <p className={`text-2xl font-bold ${unreadMessages > 0 ? 'text-primary' : ''}`}>{unreadMessages}</p>
+              {unreadMessages > 0 && <span className="badge bg-primary/20 text-primary">Não lidas</span>}
+            </div>
+          </Link>
+        </div>
+      </header>
       {user && user.statusVerificacao !== 'VERIFICADO' && <p className="rounded-lg bg-warn/15 p-4 text-sm text-warn">Seu cadastro ainda não foi verificado. Você poderá criar anúncios após a aprovação do administrador.{user.motivoRecusa && ` Motivo: ${user.motivoRecusa}`}</p>}
       {err && <p role="alert" className="rounded-lg bg-danger/15 p-3 text-sm text-danger">{err}</p>}
       {rooms.some((room) => room.status === 'EM_ANALISE') && (
@@ -49,7 +91,7 @@ export default function Dashboard() {
         <table className="w-full text-sm"><thead className="text-left text-slate-400"><tr><th className="py-2">Imóvel</th><th>Tipo de Vaga</th><th>Preço</th><th>Status</th><th>Controle Rápido</th></tr></thead><tbody>
           {rooms.map((r) => (<tr key={r.id} className="border-t border-line"><td className="py-3">{r.titulo}</td><td>{r.tipoVaga.replace('_', ' ')}</td><td>{brl(r.valorMensal)}</td>
             <td><span className={`badge ${BADGE[r.status]}`}>{LABEL[r.status]}</span>{r.motivoRejeicao && <div className="text-xs text-slate-400">{r.motivoRejeicao}</div>}</td>
-            <td className="space-x-2">{['ATIVO', 'ALUGADO'].includes(r.status) && <button className="btn-ghost" onClick={() => toggle(r)}>{r.status === 'ATIVO' ? 'Marcar como Alugado' : 'Reativar Anúncio'}</button>}<button className="btn-danger" onClick={() => remove(r)}>Excluir</button></td></tr>))}
+            <td className="flex flex-wrap gap-2 py-3">{!['OCULTO', 'REJEITADO'].includes(r.status) && <Link href={`/imoveis/${r.id}`} className="btn-ghost">Ver anúncio</Link>}{['ATIVO', 'ALUGADO'].includes(r.status) && <button className="btn-ghost" onClick={() => toggle(r)}>{r.status === 'ATIVO' ? 'Marcar como Alugado' : 'Reativar Anúncio'}</button>}<button className="btn-danger" onClick={() => remove(r)}>Excluir</button></td></tr>))}
           {rooms.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-slate-500">Nenhum anúncio ainda.</td></tr>}
         </tbody></table>
       </section>

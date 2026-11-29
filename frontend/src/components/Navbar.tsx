@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import { api, clearToken } from '@/lib/api';
 
 const LINKS: Record<string, [string, string][]> = {
-  ESTUDANTE: [['Catálogo', '/catalogo'], ['Favoritos', '/favoritos'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
-  PROPRIETARIO: [['Dashboard', '/proprietario'], ['Criar Anúncio', '/proprietario/novo'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
+  ESTUDANTE: [['Catálogo', '/catalogo'], ['Favoritos', '/favoritos'], ['Minhas visitas', '/visitas'], ['Avaliações', '/avaliacoes'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
+  PROPRIETARIO: [['Dashboard', '/proprietario'], ['Criar Anúncio', '/proprietario/novo'], ['Minhas visitas', '/visitas'], ['Avaliações', '/avaliacoes'], ['Mensagens', '/mensagens'], ['Minha conta', '/conta']],
   ADMIN: [['Moderação', '/admin'], ['Minha conta', '/conta']],
 };
 
@@ -54,9 +54,9 @@ export default function Navbar({ user }: { user: any }) {
           {user?.fotoPerfil && <img src={user.fotoPerfil} alt="" className="h-8 w-8 rounded-full border border-line object-cover" />}
           <span>NewHouse <span className="text-primary">Quixadá</span></span>
         </Link>
-        <nav className="flex gap-5 text-sm">
+        <nav className="flex flex-wrap items-center gap-4 text-sm">
           {links.map(([label, href]) => (
-            <Link key={href} href={href} className={path === href ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}>
+            <Link key={href} href={href} className={`whitespace-nowrap ${path === href ? 'text-white font-medium' : 'text-slate-400 hover:text-white'}`}>
               {label}
               {href === '/mensagens' && unreadCount > 0 && (
                 <span

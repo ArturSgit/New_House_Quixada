@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module,
   NotFoundException, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, In, Repository } from 'typeorm';
 import { IsBoolean, IsEmail, IsNumber, IsObject, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Review, Room, Stay, User } from '../entities';
 import { AuthGuard, CurrentUser, Roles } from '../common/auth';
@@ -52,6 +52,51 @@ export class StaysService {
     }));
   }
 
+  async reviewsMine(userId: string) {
+    const user = await this.users.findOneByOrFail({ id: userId });
+    const ownerRooms = user.role === 'PROPRIETARIO'
+      ? await this.rooms.createQueryBuilder('r')
+        .innerJoin('r.property', 'p')
+        .where('p.ownerId = :userId', { userId })
+        .select(['r.id'])
+        .getMany()
+      : [];
+    const conditions: FindOptionsWhere<Review>[] = [{ autorId: userId }];
+    if (user.role === 'ESTUDANTE') conditions.push({ alvoUserId: userId, alvo: 'INQUILINO' });
+    if (ownerRooms.length) conditions.push({ roomId: In(ownerRooms.map((room) => room.id)), alvo: 'IMOVEL' });
+
+    const reviews = await this.reviews.find({ where: conditions, order: { createdAt: 'DESC' } });
+    const roomIds = [...new Set(reviews.map((review) => review.roomId))];
+    const rooms = roomIds.length
+      ? await this.rooms.find({ where: { id: In(roomIds) }, relations: ['property'] })
+      : [];
+    const roomsById = new Map(rooms.map((room) => [room.id, room]));
+
+    return reviews.map((review) => {
+      const direcao = review.autorId === userId ? 'ENVIADA' : 'RECEBIDA';
+      const hideOrigin = direcao === 'RECEBIDA' && review.alvo === 'INQUILINO';
+      const room = roomsById.get(review.roomId);
+      const referencia = hideOrigin
+        ? null
+        : room?.property
+          ? `${room.property.titulo} - ${room.nome}`
+          : 'Anúncio removido';
+
+      return {
+        id: review.id,
+        roomId: hideOrigin ? null : review.roomId,
+        categoria: review.alvo,
+        direcao,
+        referencia,
+        nota: review.nota,
+        comentario: review.comentario,
+        notas: review.notas,
+        recomenda: review.recomenda,
+        em: review.createdAt,
+      };
+    });
+  }
+
   private async closedStay(id: string) {
     const s = await this.stays.findOneBy({ id });
     if (!s) throw new NotFoundException();
@@ -92,6 +137,7 @@ export class StaysController {
   @Roles('PROPRIETARIO') @Post('stays') create(@CurrentUser() u, @Body() b: CreateStayDto) { return this.svc.create(u.sub, b); }
   @Roles('PROPRIETARIO') @Patch('stays/:id/encerrar') close(@CurrentUser() u, @Param('id') id: string) { return this.svc.close(u.sub, id); }
   @Get('stays/mine') mine(@CurrentUser() u) { return this.svc.mine(u.sub); }
+  @Roles('ESTUDANTE', 'PROPRIETARIO') @Get('reviews/mine') reviewsMine(@CurrentUser() u) { return this.svc.reviewsMine(u.sub); }
   @Roles('ESTUDANTE') @Post('reviews/imovel') rp(@CurrentUser() u, @Body() b: ReviewImovelDto) { return this.svc.reviewProperty(u.sub, b); }
   @Roles('PROPRIETARIO') @Post('reviews/inquilino') rt(@CurrentUser() u, @Body() b: ReviewTenantDto) { return this.svc.reviewTenant(u.sub, b); }
   @Roles('PROPRIETARIO') @Get('students/:id/reputacao') rep(@CurrentUser() u, @Param('id') id: string) { return this.svc.reputation(u.sub, id); }

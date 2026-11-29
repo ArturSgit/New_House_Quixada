@@ -38,7 +38,8 @@ export default function Detalhes() {
   const [r, setR] = useState<any>(null);
   const [modal, setModal] = useState<'visita' | 'denuncia' | null>(null);
   const [msg, setMsg] = useState('');
-  const [v, setV] = useState({ tipo: 'PRESENCIAL', data: '', horario: '14:00', observacao: '' });
+  const [visitErr, setVisitErr] = useState('');
+  const [v, setV] = useState({ tipo: 'PRESENCIAL', data: '', horario: '', observacao: '' });
   const [d, setD] = useState({ motivo: MOTIVOS[0], detalhes: '' });
 
   useEffect(() => { api(`/rooms/${id}`).then(setR).catch(() => setR(false)); }, [id]);
@@ -69,8 +70,15 @@ export default function Detalhes() {
     router.push(`/mensagens?c=${c.id}`);
   }
   async function visita() {
-    try { await api('/visits', { json: { roomId: id, ...v } }); setModal(null); setMsg('Solicitação de visita enviada. Aguarde o aceite do proprietário.'); }
-    catch (e: any) { setMsg(e.message); }
+    setVisitErr('');
+    try {
+      await api('/visits', { json: { roomId: id, ...v } });
+      setModal(null);
+      setV({ tipo: 'PRESENCIAL', data: '', horario: '', observacao: '' });
+      setMsg('Solicitação de visita enviada. Aguarde o aceite do proprietário.');
+    } catch (e: any) {
+      setVisitErr(e.message);
+    }
   }
   async function denunciar() {
     try { await api('/reports', { json: { roomId: id, ...d } }); setModal(null); router.push('/catalogo'); }
@@ -159,8 +167,26 @@ export default function Detalhes() {
             </dl>
           </section>
         )}
-        <div className="card"><h2 className="mb-3 font-semibold">Avaliações {r.avaliacaoMedia && `· ★ ${r.avaliacaoMedia.toFixed(1)}`}</h2>
-          {r.avaliacoes.length === 0 ? <p className="text-sm text-slate-400">Ainda sem avaliações.</p> : r.avaliacoes.map((a: any, i: number) => <p key={i} className="border-t border-line py-2 text-sm">★ {a.nota} — {a.comentario}</p>)}</div>
+        <section className="card">
+          <h2 className="mb-3 font-semibold">
+            Avaliações {r.avaliacaoMedia != null && `· ★ ${Number(r.avaliacaoMedia).toFixed(1)} (${r.avaliacoes.length})`}
+          </h2>
+          {r.avaliacoes.length === 0 ? (
+            <p className="text-sm text-slate-400">Ainda sem avaliações.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {r.avaliacoes.map((a: any, i: number) => (
+                <article key={i} className="space-y-1 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-warn">★ {a.nota}/5 <span className="text-xs font-normal text-slate-400">· Avaliação anônima</span></span>
+                    {a.em && <time className="text-xs text-slate-500" dateTime={a.em}>{new Date(a.em).toLocaleDateString('pt-BR')}</time>}
+                  </div>
+                  <p className="whitespace-pre-wrap text-slate-300">{a.comentario?.trim() || 'Sem comentário adicional.'}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
       <aside className="card sticky top-24 h-fit space-y-4">
         <div className="text-3xl font-bold">{brl(r.valorMensal)}<span className="text-sm font-normal text-slate-400">/mês</span></div>
@@ -175,7 +201,7 @@ export default function Detalhes() {
         <div className="rounded-lg bg-bg p-3 text-sm">{r.owner.nome} {r.owner.verificado && <span className="badge bg-ok/20 text-ok ml-1">✓ Proprietário Verificado</span>}</div>
         {msg && <p className="rounded-lg bg-primary/15 p-3 text-sm">{msg}</p>}
         {(!user || user.role === 'ESTUDANTE') && (<>
-          <button className="btn-primary w-full" onClick={() => !needLogin() && setModal('visita')}>📅 Agendar Visita</button>
+          <button className="btn-primary w-full" onClick={() => { if (!needLogin()) { setVisitErr(''); setModal('visita'); } }}>📅 Agendar Visita</button>
           <button className="btn-ghost w-full" onClick={chat}>Conversar com Proprietário</button>
           <button className="btn-ghost w-full" onClick={fav}>♡ Salvar nos Favoritos</button>
           <button className="w-full text-xs text-danger underline" onClick={() => !needLogin() && setModal('denuncia')}>⚑ Reportar Anúncio</button>
@@ -185,14 +211,15 @@ export default function Detalhes() {
 
     {modal === 'visita' && <Modal title="Agendar Visita ao Imóvel" onClose={() => setModal(null)}>
       <div className="space-y-4">
-        <div className="flex gap-2">{[['PRESENCIAL', 'Visita Presencial'], ['VIDEO', 'Videochamada']].map(([k, l]) => <span key={k} onClick={() => setV({ ...v, tipo: k })} className={`chip ${v.tipo === k ? 'chip-on' : ''}`}>{l}</span>)}</div>
+        {visitErr && <p role="alert" className="rounded-lg bg-danger/15 p-3 text-sm text-danger">{visitErr}</p>}
+        <div className="flex gap-2">{[['PRESENCIAL', 'Visita Presencial'], ['VIDEO', 'Videochamada']].map(([k, l]) => <button type="button" key={k} onClick={() => setV({ ...v, tipo: k })} className={`chip ${v.tipo === k ? 'chip-on' : ''}`}>{l}</button>)}</div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="label">Data</label><input type="date" className="input" value={v.data} onChange={(e) => setV({ ...v, data: e.target.value })} /></div>
-          <div><label className="label">Horário</label><div className="flex gap-2">{['09:00', '14:00', '16:30'].map((h) => <span key={h} onClick={() => setV({ ...v, horario: h })} className={`chip ${v.horario === h ? 'chip-on' : ''}`}>{h}</span>)}</div></div>
+          <div><label className="label" htmlFor="visit-date">Data</label><input id="visit-date" type="date" required className="input" value={v.data} onChange={(e) => setV({ ...v, data: e.target.value })} /></div>
+          <div><label className="label" htmlFor="visit-time">Horário desejado</label><input id="visit-time" type="time" required className="input" value={v.horario} onChange={(e) => setV({ ...v, horario: e.target.value })} /></div>
         </div>
         <textarea className="input" rows={3} placeholder="Observação para o proprietário..." value={v.observacao} onChange={(e) => setV({ ...v, observacao: e.target.value })} />
-        <p className="text-xs text-slate-500">O proprietário precisa aceitar. Você receberá lembretes automáticos.</p>
-        <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={() => setModal(null)}>Cancelar</button><button className="btn-ok" disabled={!v.data} onClick={visita}>Enviar Solicitação de Visita</button></div>
+        <p className="text-xs text-slate-500">Escolha a data e o horário que prefere. A visita será confirmada após o aceite do proprietário.</p>
+        <div className="flex justify-end gap-2"><button className="btn-ghost" onClick={() => setModal(null)}>Cancelar</button><button className="btn-ok" disabled={!v.data || !v.horario} onClick={visita}>Enviar Solicitação de Visita</button></div>
       </div></Modal>}
 
     {modal === 'denuncia' && <Modal title="Reportar Anúncio" onClose={() => setModal(null)}>

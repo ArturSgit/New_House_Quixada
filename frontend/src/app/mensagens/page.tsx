@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import Navbar from '@/components/Navbar';
@@ -15,13 +16,34 @@ function ProfileAvatar({ name, src }: { name: string; src?: string | null }) {
   );
 }
 
+function formatMessageTime(value?: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function formatVisitSummary(agendamento: { data: string; horario: string; status: string }) {
+  const formattedDate = /^\d{4}-\d{2}-\d{2}$/.test(agendamento.data)
+    ? agendamento.data.split('-').reverse().join('/')
+    : agendamento.data;
+  const label = agendamento.status === 'ACEITA' ? 'agendada' : 'solicitada';
+  return `Visita ${label} · ${formattedDate} às ${agendamento.horario}`;
+}
+
 export default function Mensagens() {
   const { user } = useUser(['ESTUDANTE', 'PROPRIETARIO']);
   const [convs, setConvs] = useState<any[]>([]);
   const [active, setActive] = useState<any>(null);
   const [msgs, setMsgs] = useState<any[]>([]);
   const [text, setText] = useState('');
-  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [tab, setTab] = useState<'TODAS' | 'NAO_LIDAS' | 'AGENDAMENTOS'>('TODAS');
+  const [searchText, setSearchText] = useState('');
   const socket = useRef<Socket | null>(null);
   const activeId = useRef<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -65,7 +87,12 @@ export default function Mensagens() {
     socket.current?.emit('message:send', { conversationId: active.id, texto: text });
     setText('');
   }
-  const list = convs.filter((c) => !onlyUnread || c.naoLidas > 0);
+  const list = convs.filter((c) => {
+    if (tab === 'NAO_LIDAS' && c.naoLidas === 0) return false;
+    if (tab === 'AGENDAMENTOS' && !c.agendamento) return false;
+    const search = searchText.trim().toLocaleLowerCase('pt-BR');
+    return !search || `${c.outro} ${c.imovel}`.toLocaleLowerCase('pt-BR').includes(search);
+  });
 
   return (<>
     <Navbar user={user} />
@@ -73,7 +100,23 @@ export default function Mensagens() {
       <aside className="flex flex-col border-r border-line">
         <div className="space-y-3 border-b border-line p-4">
           <h1 className="font-semibold">Mensagens</h1>
-          <div className="flex gap-2"><span className={`chip ${!onlyUnread ? 'chip-on' : ''}`} onClick={() => setOnlyUnread(false)}>Todas</span><span className={`chip ${onlyUnread ? 'chip-on' : ''}`} onClick={() => setOnlyUnread(true)}>Não lidas</span></div>
+          <input
+            type="search"
+            className="input"
+            aria-label="Buscar conversas por pessoa ou anúncio"
+            placeholder="Buscar pessoa ou anúncio..."
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            {([
+              ['TODAS', 'Todas'],
+              ['NAO_LIDAS', 'Não lidas'],
+              ['AGENDAMENTOS', 'Agendamentos'],
+            ] as const).map(([value, label]) => (
+              <button key={value} type="button" className={`chip ${tab === value ? 'chip-on' : ''}`} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>
+            ))}
+          </div>
         </div>
         <ul className="flex-1 overflow-y-auto">
           {list.length === 0 && <li className="p-4 text-sm text-slate-400">Nenhuma conversa.</li>}
@@ -85,6 +128,7 @@ export default function Mensagens() {
                   <div className="flex justify-between gap-2"><b className="truncate text-sm">{c.outro}</b>{c.naoLidas > 0 && <span className="badge shrink-0 bg-primary">{c.naoLidas}</span>}</div>
                   <div className="truncate text-xs text-primary">{c.imovel}</div>
                   <div className="truncate text-xs text-slate-400">{c.ultima}</div>
+                  {c.agendamento && <div className="text-xs text-warn">{formatVisitSummary(c.agendamento)}</div>}
                 </div>
               </div>
             </li>))}
@@ -92,15 +136,24 @@ export default function Mensagens() {
       </aside>
       <section className="flex flex-col">
         {!active ? <div className="grid flex-1 place-items-center text-slate-500">Selecione uma conversa</div> : (<>
-          <div className="flex items-center justify-between border-b border-line p-4">
+          <div className="flex items-center justify-between gap-4 border-b border-line p-4">
             <div className="flex min-w-0 items-center gap-3">
               <ProfileAvatar name={active.outro} src={active.outroFotoPerfil} />
-              <div className="min-w-0"><b>{active.outro}</b><div className="truncate text-xs text-slate-400">{active.imovel} · {brl(active.valor)}/mês</div></div>
+              <div className="min-w-0">
+                <b>{active.outro}</b>
+                <div className="truncate text-xs text-slate-400">{active.imovel} · {brl(active.valor)}/mês</div>
+                {active.agendamento && <div className="text-xs text-warn">{formatVisitSummary(active.agendamento)}</div>}
+              </div>
             </div>
-            <a href={`/imoveis/${active.roomId}`} className="btn-ghost">Ver Anúncio</a>
+            <Link href={`/imoveis/${active.roomId}`} className="btn-ghost shrink-0">Ver Anúncio</Link>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-4">
-            {msgs.map((m) => <div key={m.id} className={`flex ${m.senderId === user.id ? 'justify-end' : ''}`}><p className={`max-w-[70%] rounded-2xl px-4 py-2 text-sm ${m.senderId === user.id ? 'bg-primary' : 'bg-line'}`}>{m.texto}</p></div>)}
+            {msgs.map((m) => (
+              <div key={m.id} className={`flex flex-col ${m.senderId === user.id ? 'items-end' : 'items-start'}`}>
+                <p className={`max-w-[70%] rounded-2xl px-4 py-2 text-sm ${m.senderId === user.id ? 'bg-primary' : 'bg-line'}`}>{m.texto}</p>
+                <time dateTime={m.createdAt} className="mt-1 text-[10px] text-slate-500">{formatMessageTime(m.createdAt)}</time>
+              </div>
+            ))}
             <div ref={bottom} />
           </div>
           <form onSubmit={send} className="flex gap-2 border-t border-line p-4"><input className="input" placeholder="Escreva sua mensagem..." value={text} onChange={(e) => setText(e.target.value)} /><button className="btn-primary">Enviar</button></form>
