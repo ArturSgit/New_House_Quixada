@@ -19,33 +19,28 @@ describe('Favoritos (RF013)', () => {
     cy.intercept('POST', '**/api/favorites/**').as('addFav');
     cy.wait('@getRooms');
 
-    cy.get('[data-testid="btn-favorite"]').first().click();
+    cy.get('button[aria-label="Favoritar"]').first().click();
     cy.wait('@addFav').its('response.statusCode').should('eq', 201);
 
     cy.visit('/favoritos');
-    cy.get('[data-testid="property-card"]').should('have.length.greaterThan', 0);
+    cy.get('div.card.p-0.overflow-hidden').should('have.length.greaterThan', 0);
   });
 
   it('CT-FAV-02 | ícone de favorito fica destacado após favoritar', () => {
     cy.intercept('GET', '**/api/rooms**').as('getRooms');
     cy.wait('@getRooms');
 
-    cy.get('[data-testid="btn-favorite"]').first().as('btnFav');
+    cy.get('button[aria-label="Favoritar"]').first().as('btnFav');
     cy.get('@btnFav').click();
-    // Após clicar o botão deve ter classe ou atributo de ativo
-    cy.get('@btnFav').should('have.class', 'favorited')
-      .or('have.attr', 'aria-pressed', 'true')
-      .or('have.css', 'color', 'rgb(239, 68, 68)'); // text-red-500 do Tailwind
+    cy.get('@btnFav').should('contain.text', '♥');
   });
 
   it('CT-FAV-03 | remover imóvel dos favoritos o tira da lista', () => {
     cy.intercept('DELETE', '**/api/favorites/**').as('removeFav');
     cy.visit('/favoritos');
-    cy.get('[data-testid="btn-favorite"]').first().click();
+    cy.get('button[aria-label="Favoritar"]').first().click();
     cy.wait('@removeFav').its('response.statusCode').should('eq', 200);
-    // Aguarda atualização da lista
-    cy.get('[data-testid="property-card"]').should('have.length', 0)
-      .or(() => cy.contains(/nenhum favorito|lista vazia/i));
+    cy.get('div.card.p-0.overflow-hidden').should('have.length', 0);
   });
 
   it('CT-FAV-04 | página de favoritos sem login redireciona para /login', () => {

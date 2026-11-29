@@ -11,8 +11,6 @@ import requests
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 from webdriver_manager.chrome import ChromeDriverManager
 
@@ -22,18 +20,44 @@ API_URL = os.getenv("E2E_API_URL", "http://localhost:3002/api")
 
 TEST_USERS = {
     "student": {
+        "nome": "Estudante Teste",
         "email": os.getenv("TEST_STUDENT_EMAIL", "estudante.teste@ufc.br"),
         "password": os.getenv("TEST_STUDENT_PASS", "Teste1234"),
+        "role": "ESTUDANTE",
     },
     "owner": {
+        "nome": "Proprietario Teste",
         "email": os.getenv("TEST_OWNER_EMAIL", "proprietario.teste@email.com"),
         "password": os.getenv("TEST_OWNER_PASS", "Teste1234"),
+        "role": "PROPRIETARIO",
     },
     "admin": {
+        "nome": "Administrador Teste",
         "email": os.getenv("TEST_ADMIN_EMAIL", "admin@newhouse.com"),
         "password": os.getenv("TEST_ADMIN_PASS", "Admin1234"),
+        "role": "ADMIN",
     },
 }
+
+
+@pytest.fixture(scope="session", autouse=True)
+def ensure_test_users():
+    """Garante que estudante e proprietário de teste existam via /api/auth/register."""
+    for key in ("student", "owner"):
+        u = TEST_USERS[key]
+        try:
+            requests.post(
+                f"{API_URL}/auth/register",
+                json={
+                    "nome": u["nome"],
+                    "email": u["email"],
+                    "senha": u["password"],
+                    "role": u["role"],
+                },
+                timeout=5,
+            )
+        except requests.RequestException:
+            pass
 
 
 @pytest.fixture(scope="function")
@@ -48,7 +72,7 @@ def driver():
 
     service = Service(ChromeDriverManager().install())
     browser = webdriver.Chrome(service=service, options=options)
-    browser.implicitly_wait(5)
+    browser.implicitly_wait(3)
     yield browser
     browser.quit()
 
@@ -72,13 +96,14 @@ def login_as(driver):
             json={"email": creds["email"], "senha": creds["password"]},
             timeout=10,
         )
+        if res.status_code == 401 and role == "admin":
+            pytest.skip("Credenciais de ADMIN não provisionadas no banco local.")
         res.raise_for_status()
         token = res.json()["token"]
-        driver.get(BASE_URL)
+        driver.get(f"{BASE_URL}/login")
         driver.execute_script(
             "window.sessionStorage.setItem('nh_token', arguments[0]);", token
         )
-        driver.refresh()
         return token
 
     return _login

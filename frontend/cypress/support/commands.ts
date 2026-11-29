@@ -35,15 +35,15 @@ Cypress.Commands.add('loginAs', (role: 'student' | 'owner' | 'admin') => {
 /** Login direto pelo formulário da UI. */
 Cypress.Commands.add('loginWithCredentials', (email: string, password: string) => {
   cy.visit('/login');
-  cy.get('input[type="email"]').type(email);
-  cy.get('input[type="password"]').type(password);
-  cy.get('button[type="submit"]').click();
+  cy.get('#email').type(email);
+  cy.get('#senha').type(password);
+  cy.get('form button.btn-primary').click();
   cy.url().should('not.include', '/login');
 });
 
 /** Clica no botão de logout da Navbar. */
 Cypress.Commands.add('logout', () => {
-  cy.get('[data-testid="navbar-logout"]').click();
+  cy.contains('button', 'Sair').click();
   cy.url().should('include', '/login');
 });
 
