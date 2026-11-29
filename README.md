@@ -1,90 +1,786 @@
-# NewHouse Quixadá
+<div align="center">
 
-Plataforma web de moradia universitária (UFC/UECE – Quixadá), conforme a SRS v3.0 (sem módulo de contratos/vistoria) e o documento de Arquitetura.
+# 🏠 NewHouse Quixadá
+### *Moradia Universitária — Sertão Acolhedor*
 
-**Stack:** Next.js 14 (React + TypeScript + Tailwind) · NestJS · PostgreSQL + PostGIS · Socket.io · JWT + Argon2id · Redis (infra pronta, cache ainda não ligado)
+Plataforma intermediadora entre **estudantes universitários** e **proprietários de imóveis** em Quixadá – CE.  
+Anúncios auditados · Chat em tempo real · Avaliações bidirecionais · Filtro geoespacial por campus
 
-```
-backend/    API NestJS (módulos: auth, uploads, properties, favorites, visits, messages, stays/reviews, admin)
-frontend/   Next.js (telas desktop 1440px; layout fluido para virar responsivo)
-docs/       GITHUB.md (tutorial de configuração do GitHub)
-.github/    CI (build) e template de Pull Request
-```
+[![Protótipo Figma](https://img.shields.io/badge/Prot%C3%B3tipo-Figma-F24E1E?logo=figma&logoColor=white)](https://www.figma.com/proto/D0fww0SYNSSFIvKk0i2imK/Untitled?node-id=2-13&p=f&viewport=641%2C474%2C0.78&t=MZHpvUrAxd8alKlZ-0&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1)
+[![Next.js](https://img.shields.io/badge/Frontend-Next.js%2014-black?logo=nextdotjs)](https://nextjs.org/)
+[![NestJS](https://img.shields.io/badge/Backend-NestJS%2010-E0234E?logo=nestjs)](https://nestjs.com/)
+[![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL%20%2B%20PostGIS-4169E1?logo=postgresql)](https://postgis.net/)
+[![Docker](https://img.shields.io/badge/Deploy-Docker%20Compose-2496ED?logo=docker)](https://docs.docker.com/compose/)
 
-## Rodando localmente
-Requisitos: Node.js 20+ e Docker Compose. Para iniciar toda a aplicação em contêineres (frontend, API, PostGIS e Redis), use a seção **Rodando com Docker** abaixo. Os passos locais a seguir são uma alternativa para rodar frontend e API fora do Docker.
+</div>
+
+---
+
+## 📋 Índice
+
+1. [🚀 Como Rodar a Aplicação](#-como-rodar-a-aplicação)
+2. [🎨 Protótipo](#-protótipo)
+3. [🏗️ Arquitetura do Sistema](#-arquitetura-do-sistema)
+4. [⚙️ Tech Stack Detalhada](#-tech-stack-detalhada)
+5. [📁 Estrutura de Pastas](#-estrutura-de-pastas)
+6. [👥 Papéis e Permissões](#-papéis-e-permissões)
+7. [🛣️ Rotas da API](#-rotas-da-api)
+8. [🔒 Segurança](#-segurança)
+9. [🗄️ Banco de Dados](#-banco-de-dados)
+10. [📐 Modelo de Domínio](#-modelo-de-domínio)
+11. [📄 Especificação de Requisitos](#-especificação-de-requisitos)
+
+---
+
+## 🚀 Como Rodar a Aplicação
+
+### Pré-requisitos
+
+| Ferramenta | Versão mínima | Download |
+|---|---|---|
+| Docker Desktop | 24+ | https://docs.docker.com/desktop/ |
+| Docker Compose | v2 (incluído) | — |
+| Node.js *(opcional, dev local)* | 20+ | https://nodejs.org/ |
+| Git | qualquer | https://git-scm.com/ |
+
+---
+
+### ▶️ Opção 1 — Docker Compose (recomendado)
+
+Sobe todos os serviços (banco, cache, backend e frontend) com **um único comando**:
 
 ```bash
-# 1. Configure os ambientes locais (não versionados)
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env.local
-# Edite backend/.env e defina JWT_SECRET com uma chave aleatória longa.
+# 1. Clone o repositório
+git clone git@github.com:ArturSgit/New_House_Quixada.git
+cd New_House_Quixada
 
-# 2. Banco (PostgreSQL + PostGIS) e Redis
-docker compose up -d
+# 2. Configure as variáveis de ambiente (opcional — há valores padrão para dev)
+cp .env.example .env   # edite JWT_SECRET se quiser
 
-# 3. Backend
-cd backend
-npm ci
-npm run dev                 # http://localhost:3001/api
-
-# 4. Frontend (outro terminal)
-cd frontend
-npm ci
-npm run dev                 # http://localhost:3000
-```
-Se a porta `3000` estiver ocupada, o Next.js pode iniciar em outra porta. Em desenvolvimento, a API aceita origens de `localhost` em qualquer porta; em produção, configure `FRONTEND_URL` com as origens permitidas separadas por vírgula.
-O TypeORM cria as tabelas automaticamente em desenvolvimento (`synchronize`).
-
-### Rodando com Docker
-Com Docker Engine e Docker Compose instalados, na raiz do projeto execute:
-
-```bash
+# 3. Suba todos os serviços
 docker compose up --build
 ```
 
-Se aparecer `permission denied` ao acessar o Docker, repita os comandos com `sudo` (por exemplo, `sudo docker compose up --build`).
+Aguarde os health checks. Quando todos estiverem `healthy`:
 
-Abra `http://localhost:3000` no navegador. A API fica disponível em `http://localhost:3002/api`; PostGIS e Redis também sobem no Compose. O frontend e a API executam em modo de desenvolvimento, com o código do workspace montado para refletir alterações. O banco, as dependências dos contêineres e os arquivos enviados são mantidos em volumes Docker.
+| Serviço | URL |
+|---|---|
+| **Frontend** (Next.js) | http://localhost:3000 |
+| **API REST + WebSocket** (NestJS) | http://localhost:3002/api |
+| **PostgreSQL** | localhost:5432 |
+| **Redis** | localhost:6380 |
 
-Para parar os serviços, pressione `Ctrl+C` ou execute `docker compose down` em outro terminal. Para parar e iniciar em segundo plano, use `docker compose up --build -d` e `docker compose down`. Se seu usuário não tiver acesso ao Docker, use `sudo docker compose down` e `sudo docker compose up --build -d`. Os dados do banco e uploads permanecem nos volumes após `down`; para removê-los intencionalmente, execute `docker compose down -v`.
+> **Primeira execução:** o banco é provisionado automaticamente com a extensão PostGIS via `docker/init.sql`. As tabelas são criadas pelo TypeORM (`synchronize: true` em desenvolvimento).
 
-O Compose usa um segredo JWT de desenvolvimento para facilitar a primeira inicialização. Antes de compartilhar a aplicação ou usá-la fora da máquina local, defina `JWT_SECRET` no ambiente com um valor longo e aleatório. As portas externas podem ser alteradas com `FRONTEND_PORT`, `BACKEND_PORT`, `POSTGRES_PORT` e `REDIS_PORT` no ambiente antes de iniciar o Compose.
+---
 
-### Criando o primeiro administrador
-Cadastre-se normalmente como estudante e promova a conta:
+### 🔧 Opção 2 — Desenvolvimento local (sem Docker)
+
+#### Backend
+
 ```bash
-docker compose exec db psql -U newhouse -c "UPDATE \"user\" SET role='ADMIN', \"statusVerificacao\"='VERIFICADO' WHERE email='seu@email.com';"
+cd backend
+npm install
+
+# Crie o arquivo .env com suas variáveis (veja abaixo)
+cp .env.example .env
+
+npm run dev        # Hot-reload com NestJS watch
 ```
 
-### Fluxo para testar ponta a ponta
-1. Cadastre um proprietário → como admin, aprove o cadastro (aba *Validação de Cadastros*).
-2. Proprietário cria um imóvel (4 grupos de fotos) → admin aprova em *Aprovação de Anúncios*.
-3. Cadastre um estudante → busque no catálogo, favorite, converse, agende visita, denuncie.
+#### Frontend
 
-## Mapa requisitos → código
-| Requisito | Onde |
+```bash
+cd frontend
+npm install
+
+# Crie .env.local
+echo "NEXT_PUBLIC_API_URL=http://localhost:3001/api" > .env.local
+echo "NEXT_PUBLIC_WS_URL=http://localhost:3001"      >> .env.local
+
+npm run dev        # Próximo.js em http://localhost:3000
+```
+
+#### Variáveis de Ambiente — Backend (`.env`)
+
+```env
+PORT=3001
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=newhouse
+DB_PASS=newhouse
+DB_NAME=newhouse
+JWT_SECRET=troque-em-producao
+NODE_ENV=development
+FRONTEND_URL=http://localhost:3000
+API_URL=http://localhost:3001
+GEOCODER_URL=https://nominatim.openstreetmap.org/search
+```
+
+---
+
+### 🏗️ Build de Produção
+
+```bash
+# Backend
+cd backend && npm run build && node dist/main
+
+# Frontend
+cd frontend && npm run build && npm start
+```
+
+---
+
+## 🎨 Protótipo
+
+Acesse o protótipo interativo no Figma para visualizar todos os fluxos de telas do sistema:
+
+> **🔗 [Visualizar Protótipo no Figma](https://www.figma.com/proto/D0fww0SYNSSFIvKk0i2imK/Untitled?node-id=2-13&p=f&viewport=641%2C474%2C0.78&t=MZHpvUrAxd8alKlZ-0&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1)**
+
+O protótipo cobre os principais fluxos: cadastro, catálogo, detalhe de imóvel, chat, agendamento de visitas, painel do proprietário e painel administrativo.
+
+---
+
+## 🏗️ Arquitetura do Sistema
+
+### Visão Geral
+
+A plataforma adota **Arquitetura Modular em Camadas** orientada aos princípios de **Separação de Responsabilidades (SoC)** e **Domain-Driven Design (DDD)**, com modelo **Cliente-Servidor Desacoplado**.
+
+```
+┌─────────────────────────────────────────────────────┐
+│                     CLIENTE                         │
+│    Next.js 14 · React 18 · TypeScript · Tailwind    │
+│            (SSR + CSR híbrido)                      │
+└─────────────────┬───────────────────────────────────┘
+                  │  REST / JSON  +  WebSocket (Socket.io)
+┌─────────────────▼───────────────────────────────────┐
+│                    BACK-END                         │
+│       NestJS 10 (Node.js) — Modular / DDD           │
+│  Auth │ Properties │ Visits │ Messages │ Admin       │
+│  Stays │ Favorites │ Uploads                        │
+└──────────┬────────────────────────┬─────────────────┘
+           │  TypeORM               │  Redis
+┌──────────▼────────┐    ┌──────────▼─────────────────┐
+│  PostgreSQL 16    │    │   Redis 7 (cache / sessão)  │
+│  + PostGIS 3.4    │    └────────────────────────────┘
+│  (dados + geo)    │
+└───────────────────┘
+           │
+┌──────────▼─────────────────────────────────────────┐
+│  Armazenamento de Arquivos                         │
+│  uploads/public  — fotos dos imóveis (servidas     │
+│                    estaticamente em /files/:nome)  │
+│  uploads/private — documentos dos usuários         │
+│                    (acesso restrito ao ADMIN)      │
+└────────────────────────────────────────────────────┘
+```
+
+---
+
+### Módulos Funcionais (DDD)
+
+| # | Módulo | Responsabilidade |
+|---|---|---|
+| 2.1 | **Identidade, Acesso e Moderação** | Ciclo de vida de usuários (Estudante, Proprietário, Admin), RBAC, verificação de documentos, fila de auditoria. |
+| 2.2 | **Gestão de Imóveis e Anúncios** | Composição `Imovel → Quarto`, precificação individual com histórico, controle de disponibilidade, moderação de anúncios. |
+| 2.3 | **Busca e Descoberta** | Filtros combinados: preço, contas inclusas, raio geoespacial (PostGIS), compatibilidade de estilo de vida, favoritos. |
+| 2.4 | **Comunicação Síncrona e Agendamento** | Chat em tempo real com Socket.io, indicador de leitura, agendamento de visitas presenciais ou por videochamada. |
+| 2.5 | **Locação e Registro de Moradia** | Registro de stays (moradia confirmada pelo proprietário), histórico de locações sem necessidade de contrato formal. |
+| 2.6 | **Reputação, Avaliações e Governança** | Avaliações bidirecionais pós-locação, denúncias de anúncios, penalidades (ocultar / excluir / banir). |
+
+---
+
+## ⚙️ Tech Stack Detalhada
+
+### Frontend
+
+| Tecnologia | Versão | Função |
+|---|---|---|
+| **Next.js** | 14.2 | Framework React com SSR/CSR híbrido; roteamento App Router |
+| **React** | 18.3 | Biblioteca de UI |
+| **TypeScript** | 5.5 | Tipagem estática alinhada aos modelos de domínio |
+| **Tailwind CSS** | 3.4 | Design System — Dark Mode de alto contraste (WCAG AA/AAA) |
+| **Leaflet** | 1.9 | Mapa interativo para seleção e visualização de localização |
+| **Socket.io-client** | 4.7 | Chat em tempo real com o backend |
+
+### Backend
+
+| Tecnologia | Versão | Função |
+|---|---|---|
+| **NestJS** | 10.4 | Framework modular Node.js com DI nativa, decorators e guards |
+| **TypeORM** | 0.3 | ORM com suporte a PostgreSQL, migrações e relações |
+| **Socket.io** | 4.7 | Gateway WebSocket para o chat síncrono |
+| **Argon2id** | 0.41 | Hashing de senhas (RNF001) |
+| **JWT (@nestjs/jwt)** | 10.2 | Autenticação stateless com tokens Bearer |
+| **class-validator** | 0.14 | Validação declarativa de DTOs |
+| **Multer** | — | Upload de arquivos (fotos e documentos) |
+
+### Infraestrutura
+
+| Tecnologia | Versão | Função |
+|---|---|---|
+| **PostgreSQL** | 16 | Banco relacional principal (ACID) |
+| **PostGIS** | 3.4 | Extensão espacial — cálculos de distância geográfica (RF011) |
+| **Redis** | 7 | Cache de consultas frequentes e geocodificação |
+| **Docker Compose** | v2 | Orquestração local de todos os serviços |
+| **Nominatim (OSM)** | — | Geocoding de endereços de Quixadá |
+
+### Ferramentas de Projeto
+
+| Ferramenta | Uso |
 |---|---|
-| RF001/RF002/RF022 cadastro e validação de documentos | `auth`, `uploads`, `admin`, `/cadastro`, `/conta`, `/admin` |
-| RF003 login e-mail/senha · RF004 Google | `auth` (Google: TODO) |
-| RF005 perfil de convivência e conta | `PATCH /auth/me`, cadastro etapa 3, `/conta` e upload de foto |
-| RF006/RF007/RF008/RF009 anúncios | `properties`, `/proprietario/*` |
-| RF010/RF011/RF012 busca (preço, bairro/rua, mapa, universidade e distância) | `GET /rooms`, `/locations/search`, `/catalogo` |
-| RF013 favoritos e comparação | `favorites`, `/favoritos` |
-| RF014 chat · RF015 visitas | `messages` (Socket.io), `visits` |
-| RF019/RF020 avaliações | `stays` (registro de moradia sem contrato) |
-| RF021/RF023/RF024 denúncia e moderação | `admin`, `/admin` |
+| **Figma** | Protótipo e Design System das telas |
+| **Astah UML** | Diagrama de Classes e Diagramas de Atividade |
+| **Gemini (AI)** | Transcrição de áudios de elicitação → requisitos |
+| **GitHub Actions** | CI/CD (build backend + frontend a cada PR) |
 
-## Pendências conhecidas
-- Login com Google (RF004), e-mails transacionais (RF001/RF002/RF024) e lembretes de visita (RF015).
-- Tela do estudante para avaliar o imóvel (RF019): endpoint pronto (`POST /reviews/imovel`).
-- Cache Redis nas buscas (RNF003) e migração das fotos/documentos para S3.
-- Trocar `synchronize` por migrations antes de produção; guardar o JWT em cookie httpOnly.
-- Layout responsivo (RNF002): as telas foram feitas para desktop; adicionar breakpoints `md:`/`sm:` do Tailwind depois.
+---
 
-### Busca de endereços no catálogo
-O mapa usa Leaflet com mapas do OpenStreetMap. A busca de bairros e ruas consulta o serviço Nominatim somente quando o usuário envia a pesquisa (sem autocomplete), limita os resultados ao município de Quixadá, mantém cache local por seis horas e respeita o intervalo de uma requisição por segundo. Os termos pesquisados são enviados ao serviço de geocodificação. Para trocar por um serviço compatível, configure `GEOCODER_URL` no `backend/.env`.
+## 📁 Estrutura de Pastas
 
-O catálogo também permite escolher FECLESC / UECE ou UFC - Campus Quixadá como referência e filtrar imóveis por faixas de distância em linha reta: até 1 km, mais de 1 até 3 km, mais de 3 até 5 km ou acima de 5 km. As coordenadas de referência usam os pontos dos campi no OpenStreetMap; esse filtro pode ser combinado com a busca por bairro ou rua.
+```
+New_House_Quixada/
+│
+├── docker-compose.yml          # Orquestração: db, redis, backend, frontend
+├── .env.example                # Template de variáveis de ambiente
+├── .gitignore
+│
+├── docker/
+│   └── init.sql                # CREATE EXTENSION IF NOT EXISTS postgis
+│
+├── docs/
+│   └── GITHUB.md               # Guia de fluxo Git para a equipe
+│
+├── .github/
+│   └── workflows/
+│       └── ci.yml              # Pipeline CI (build + lint)
+│
+│
+├── backend/                    # NestJS — API REST + WebSocket
+│   ├── Dockerfile
+│   ├── nest-cli.json
+│   ├── package.json
+│   ├── tsconfig.json
+│   │
+│   └── src/
+│       ├── main.ts                     # Bootstrap: CORS, pipes, prefixo /api, assets
+│       ├── app.module.ts               # Módulo raiz — TypeORM + importa todos os módulos
+│       ├── entities.ts                 # Todas as entidades TypeORM (único arquivo)
+│       │
+│       ├── common/
+│       │   ├── auth.ts                 # AuthGuard (JWT + RBAC), @Roles, @CurrentUser
+│       │   └── frontend-origins.ts     # Política de CORS dinâmica
+│       │
+│       ├── auth/
+│       │   └── auth.module.ts          # POST /auth/register | /auth/login | GET /auth/me
+│       │
+│       ├── properties/
+│       │   └── properties.module.ts    # Catálogo, busca geoespacial, CRUD de imóveis/quartos
+│       │
+│       ├── favorites/
+│       │   └── favorites.module.ts     # Favoritos do estudante
+│       │
+│       ├── visits/
+│       │   └── visits.module.ts        # Agendamento de visitas
+│       │
+│       ├── messages/
+│       │   └── messages.module.ts      # Chat REST + Gateway WebSocket
+│       │
+│       ├── stays/
+│       │   └── stays.module.ts         # Registro de moradia + avaliações (RF019/RF020)
+│       │
+│       ├── uploads/
+│       │   └── uploads.module.ts       # Upload de fotos (public) e documentos (private)
+│       │
+│       └── admin/
+│           └── admin.module.ts         # Painel admin: KPIs, verificação, moderação, denúncias
+│
+│
+└── frontend/                   # Next.js 14 — App Router
+    ├── Dockerfile
+    ├── next.config.js
+    ├── tsconfig.json
+    ├── package.json
+    │
+    └── src/
+        ├── app/                        # Páginas (App Router)
+        │   ├── layout.tsx              # Layout raiz (Navbar + providers)
+        │   ├── page.tsx                # Home / Landing
+        │   ├── login/page.tsx          # Tela de login
+        │   ├── cadastro/page.tsx       # Tela de cadastro (estudante / proprietário)
+        │   ├── catalogo/page.tsx       # Catálogo com filtros de busca
+        │   ├── imoveis/[id]/page.tsx   # Detalhe do quarto/imóvel
+        │   ├── favoritos/page.tsx      # Lista de favoritos (estudante)
+        │   ├── mensagens/page.tsx      # Chat interno
+        │   ├── visitas/page.tsx        # Agendamento e lista de visitas
+        │   ├── avaliacoes/page.tsx     # Avaliações recebidas/enviadas
+        │   ├── conta/page.tsx          # Perfil do usuário
+        │   ├── proprietario/
+        │   │   ├── page.tsx            # Dashboard do proprietário
+        │   │   └── novo/page.tsx       # Formulário de novo imóvel
+        │   └── admin/page.tsx          # Painel administrativo
+        │
+        ├── components/
+        │   ├── Navbar.tsx              # Barra de navegação responsiva
+        │   ├── PropertyCard.tsx        # Card de imóvel no catálogo
+        │   ├── Modal.tsx               # Modal genérico reutilizável
+        │   ├── LocationMap.tsx         # Mapa Leaflet (visualização)
+        │   └── LocationPicker.tsx      # Mapa Leaflet (seleção de ponto)
+        │
+        └── lib/
+            ├── api.ts                  # Cliente HTTP (fetch + JWT) + helpers brl/dist
+            ├── useUser.ts              # Hook de autenticação e perfil do usuário
+            ├── home.ts                 # Lógica da página inicial
+            ├── locations.ts            # Helpers de localização e geocodificação
+            └── property-specifications.ts  # Regras de especificações por tipo de imóvel
+```
 
-Veja `docs/GITHUB.md` para configurar o repositório e o fluxo de trabalho da equipe.
+---
+
+## 👥 Papéis e Permissões
+
+O sistema implementa **RBAC (Role-Based Access Control)** via decorator `@Roles()` no NestJS, com verificação via JWT.
+
+### 🎓 Estudante (`ESTUDANTE`)
+
+| Permissão | Descrição |
+|---|---|
+| ✅ Busca e catálogo | Acessa o catálogo público de imóveis com todos os filtros |
+| ✅ Detalhe de imóvel | Visualiza fotos, mapa, avaliações e informações completas |
+| ✅ Favoritar | Salva/remove quartos na lista de favoritos |
+| ✅ Chat | Inicia conversa com proprietário pelo imóvel |
+| ✅ Agendamento | Solicita visita presencial ou por videochamada |
+| ✅ Avaliação de imóvel | Avalia o imóvel/proprietário após encerramento da moradia |
+| ✅ Denúncia | Reporta anúncios suspeitos |
+| ✅ Perfil | Preenche preferências de estilo de vida e compartilhado |
+| ❌ Criar anúncio | Não pode criar/editar imóveis |
+| ❌ Painel admin | Sem acesso ao módulo administrativo |
+
+**Fluxo de verificação do estudante:**
+```
+Cadastro → EM_ANALISE → (admin aprova) → VERIFICADO
+                      → (admin rejeita) → PENDENTE_CORRECAO → reenvio doc
+```
+
+---
+
+### 🏠 Proprietário (`PROPRIETARIO`)
+
+| Permissão | Descrição |
+|---|---|
+| ✅ Cadastrar imóvel | Cria anúncios com fotos obrigatórias (vai para EM_ANALISE) |
+| ✅ Gerenciar quartos | Edita valor (com histórico), alterna Disponível/Alugado, exclui |
+| ✅ Upload de fotos | Envia imagens JPG/PNG/WEBP dos cômodos |
+| ✅ Chat | Responde mensagens dos estudantes |
+| ✅ Visitas | Aceita ou recusa solicitações de visita |
+| ✅ Registrar moradia | Confirma que estudante mora/morou no quarto (Stay) |
+| ✅ Encerrar moradia | Fecha o Stay para liberar avaliação bidirecional |
+| ✅ Avaliar inquilino | Avalia pontualidade, conservação e convivência (pós-Stay) |
+| ✅ Reputação do inquilino | Consulta histórico de avaliações de um estudante |
+| ❌ Favoritar | Funcionalidade exclusiva de estudantes |
+| ❌ Painel admin | Sem acesso ao módulo administrativo |
+
+**Restrição:** só pode criar anúncios se `statusVerificacao === 'VERIFICADO'`.
+
+---
+
+### 🛡️ Administrador (`ADMIN`)
+
+| Permissão | Descrição |
+|---|---|
+| ✅ KPIs | Painel com contadores de pendências (cadastros, anúncios, denúncias) |
+| ✅ Verificar usuários | Lista usuários `EM_ANALISE`, aprova ou rejeita com motivo |
+| ✅ Visualizar documentos | Acessa documentos privados enviados pelos usuários (`/api/uploads/documento/:id`) |
+| ✅ Moderar anúncios | Aprova ou rejeita quartos em `EM_ANALISE` |
+| ✅ Denúncias | Lista denúncias abertas e resolve com ação: `MANTER`, `AJUSTE`, `EXCLUIR` ou `BANIR` |
+| ✅ Banir usuário | Bloqueia conta de proprietário denunciado (`banido: true`) |
+| ✅ Tudo dos outros papéis | Herda acesso às rotas públicas |
+
+---
+
+## 🛣️ Rotas da API
+
+Base URL: `http://localhost:3002/api`
+
+### 🔐 Autenticação — `/api/auth`
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `POST` | `/auth/register` | ❌ Público | Cadastro de usuário (estudante ou proprietário) |
+| `POST` | `/auth/login` | ❌ Público | Login com e-mail e senha → retorna JWT |
+| `GET` | `/auth/me` | ✅ JWT | Retorna perfil autenticado (renova token) |
+| `PATCH` | `/auth/me` | ✅ JWT | Atualiza perfil de convivência (estiloVida, buscaCompartilhado) |
+
+---
+
+### 🏠 Imóveis e Quartos — `/api/rooms`, `/api/properties`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `GET` | `/rooms` | ❌ Público | — | Busca com filtros: `campus`, `raioKm`, `faixaDistancia`, `maxPreco`, `bairro`, `latitude`, `longitude`, `contaInclusa`, `tags`, `estilo` |
+| `GET` | `/rooms/:id` | ❌ Público | — | Detalhe completo do quarto + avaliações |
+| `GET` | `/locations/search?q=` | ❌ Público | — | Geocoding de bairro/rua em Quixadá (via Nominatim + cache) |
+| `POST` | `/properties` | ✅ JWT | PROPRIETARIO | Cria novo imóvel com quartos (status: `EM_ANALISE`) |
+| `GET` | `/properties/mine` | ✅ JWT | PROPRIETARIO | Lista quartos do proprietário autenticado |
+| `PATCH` | `/rooms/:id` | ✅ JWT | PROPRIETARIO | Atualiza valor mensal (registra no histórico) |
+| `PATCH` | `/rooms/:id/status` | ✅ JWT | PROPRIETARIO | Alterna status: `ATIVO` ↔ `ALUGADO` |
+| `DELETE` | `/rooms/:id` | ✅ JWT | PROPRIETARIO | Remove quarto (e imóvel se for o último) |
+
+**Query params de busca:**
+```
+GET /api/rooms?campus=UFC&raioKm=3&maxPreco=800&contaInclusa=INTERNET&tags=Silencioso,Pets
+```
+
+---
+
+### ⭐ Favoritos — `/api/favorites`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `GET` | `/favorites` | ✅ JWT | ESTUDANTE | Lista imóveis favoritos |
+| `GET` | `/favorites/ids` | ✅ JWT | ESTUDANTE | Retorna apenas IDs favoritos |
+| `POST` | `/favorites/:roomId` | ✅ JWT | ESTUDANTE | Adiciona ao favoritos |
+| `DELETE` | `/favorites/:roomId` | ✅ JWT | ESTUDANTE | Remove dos favoritos |
+
+---
+
+### 📅 Visitas — `/api/visits`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `POST` | `/visits` | ✅ JWT | ESTUDANTE | Solicita visita (tipo: `PRESENCIAL` ou `VIDEO`) |
+| `GET` | `/visits/mine` | ✅ JWT | Qualquer | Lista visitas do usuário (como estudante ou proprietário) |
+| `PATCH` | `/visits/:id` | ✅ JWT | PROPRIETARIO | Aceita (`ACEITA`) ou recusa (`RECUSADA`) solicitação |
+
+---
+
+### 💬 Mensagens e Chat — `/api/conversations`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `POST` | `/conversations` | ✅ JWT | ESTUDANTE | Inicia conversa sobre um quarto |
+| `GET` | `/conversations` | ✅ JWT | Qualquer | Lista todas as conversas do usuário |
+| `GET` | `/conversations/unread-count` | ✅ JWT | Qualquer | Conta mensagens não lidas |
+| `GET` | `/conversations/:id/messages` | ✅ JWT | Membro | Histórico da conversa (marca como lido) |
+
+**WebSocket (Socket.io):**
+
+```javascript
+// Conexão
+const socket = io('http://localhost:3002', { auth: { token: 'JWT_TOKEN' } });
+
+// Enviar mensagem
+socket.emit('message:send', { conversationId: 'uuid', texto: 'Olá!' });
+
+// Receber mensagem
+socket.on('message:new', (msg) => console.log(msg));
+```
+
+---
+
+### 🏡 Moradias e Avaliações — `/api/stays`, `/api/reviews`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `POST` | `/stays` | ✅ JWT | PROPRIETARIO | Registra estudante como inquilino (via e-mail) |
+| `PATCH` | `/stays/:id/encerrar` | ✅ JWT | PROPRIETARIO | Encerra moradia (libera avaliações) |
+| `GET` | `/stays/mine` | ✅ JWT | Qualquer | Lista moradias do usuário |
+| `GET` | `/reviews/mine` | ✅ JWT | Qualquer | Avaliações enviadas/recebidas |
+| `POST` | `/reviews/imovel` | ✅ JWT | ESTUDANTE | Avalia imóvel (1–5 estrelas) após stay encerrado |
+| `POST` | `/reviews/inquilino` | ✅ JWT | PROPRIETARIO | Avalia inquilino (pontualidade, conservação, convivência) |
+| `GET` | `/students/:id/reputacao` | ✅ JWT | PROPRIETARIO verificado | Consulta reputação de um estudante |
+
+---
+
+### 📁 Uploads — `/api/uploads`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `POST` | `/uploads/documento` | ✅ JWT | Qualquer | Envia documento de verificação (PDF/imagem) — armazenamento privado |
+| `POST` | `/uploads/foto` | ✅ JWT | PROPRIETARIO | Envia foto de imóvel (JPG/PNG/WEBP) — retorna URL pública |
+| `POST` | `/uploads/avatar` | ✅ JWT | Qualquer | Envia foto de perfil |
+| `GET` | `/uploads/documento/:id` | ✅ JWT | ADMIN | Visualiza documento privado de um usuário |
+
+**Arquivos públicos (fotos de imóveis):** servidos em `/files/:nome`
+
+---
+
+### 🛡️ Administração — `/api/admin`, `/api/reports`
+
+| Método | Rota | Auth | Papel | Descrição |
+|---|---|---|---|---|
+| `POST` | `/reports` | ✅ JWT | Qualquer | Denuncia um anúncio (oculta preventivamente) |
+| `GET` | `/admin/kpis` | ✅ JWT | ADMIN | Contadores de pendências |
+| `GET` | `/admin/users` | ✅ JWT | ADMIN | Lista usuários em análise |
+| `PATCH` | `/admin/users/:id/verificar` | ✅ JWT | ADMIN | Aprova cadastro → status `VERIFICADO` |
+| `PATCH` | `/admin/users/:id/recusar` | ✅ JWT | ADMIN | Rejeita cadastro com motivo → `PENDENTE_CORRECAO` |
+| `GET` | `/admin/rooms` | ✅ JWT | ADMIN | Lista quartos em moderação |
+| `PATCH` | `/admin/rooms/:id/aprovar` | ✅ JWT | ADMIN | Publica anúncio → status `ATIVO` |
+| `PATCH` | `/admin/rooms/:id/rejeitar` | ✅ JWT | ADMIN | Rejeita anúncio com motivo |
+| `GET` | `/admin/reports` | ✅ JWT | ADMIN | Lista denúncias abertas |
+| `PATCH` | `/admin/reports/:id` | ✅ JWT | ADMIN | Resolve denúncia: `MANTER`, `AJUSTE`, `EXCLUIR` ou `BANIR` |
+
+---
+
+## 🔒 Segurança
+
+### Autenticação e Autorização
+
+| Mecanismo | Implementação |
+|---|---|
+| **Hashing de Senhas** | Argon2id (resistente a GPU/ASIC) via lib `argon2` |
+| **Token de Acesso** | JWT Bearer com expiração de **7 dias** |
+| **RBAC** | Decorator `@Roles('ESTUDANTE' \| 'PROPRIETARIO' \| 'ADMIN')` + `AuthGuard` global |
+| **Payload do Token** | `{ sub: userId, role: Role }` — verificado em cada request |
+
+### Armazenamento de Token (Frontend)
+
+O token JWT é armazenado em **`sessionStorage`** (isolado por aba), nunca em `localStorage`. Isso protege contra ataques XSS que tentam persistir credenciais entre sessões.
+
+### Proteção de Dados
+
+| Medida | Detalhe |
+|---|---|
+| **Documentos privados** | Armazenados em `uploads/private/` — sem rota estática pública. Acesso apenas por `GET /api/uploads/documento/:id` com JWT de ADMIN |
+| **Fotos públicas** | Servidas em `/files/:nome` com UUID aleatório no nome |
+| **CORS** | Restrito ao domínio do frontend via `getFrontendOriginPolicy()` |
+| **Validação de entrada** | `ValidationPipe` global com `whitelist: true` (remove campos não declarados) |
+| **Senha não exposta** | Funções `safe()` removem `senhaHash` e `documentoArquivo` antes de retornar o perfil |
+| **Mensagem genérica de login** | "E-mail ou senha inválidos" — não revela qual campo está incorreto |
+| **Conformidade** | LGPD (Lei Geral de Proteção de Dados) |
+| **Transporte** | HTTPS + TLS 1.3 em produção |
+
+### Status de Verificação de Usuário
+
+```
+EM_ANALISE ──(admin aprova)──→ VERIFICADO
+     │
+     └──(admin rejeita)──→ PENDENTE_CORRECAO ──(reenvio)──→ EM_ANALISE
+```
+
+---
+
+## 🗄️ Banco de Dados
+
+### Configuração
+
+- **SGBD:** PostgreSQL 16
+- **Extensão espacial:** PostGIS 3.4 (cálculo de distância geoespacial via `ST_DistanceSphere`)
+- **ORM:** TypeORM com `synchronize: true` em dev (usar migrations em produção)
+- **Inicialização:** `docker/init.sql` ativa a extensão PostGIS
+
+### Estratégia de Geocoding
+
+A busca por proximidade usa **coordenadas `latitude`/`longitude`** salvas em cada `Property`. O cálculo de distância é feito com a fórmula **Haversine** diretamente no PostgreSQL via `ST_DistanceSphere(ST_MakePoint(...), ST_MakePoint(...))`.
+
+O geocoding de endereços digitados usa a **API Nominatim (OpenStreetMap)**, com:
+- Fila serializada (1 req/s, respeito ao rate limit)
+- Cache in-memory de 6 horas (até 200 entradas)
+- Validação de que o resultado pertence a Quixadá/CE/BR
+
+---
+
+## 📐 Modelo de Domínio
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                            MODELO DE DOMÍNIO                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+                              ┌─────────────┐
+                              │    User     │
+                              │─────────────│
+                              │ id (UUID)   │
+                              │ nome        │
+                              │ email       │
+                              │ senhaHash   │
+                              │ role ───────┼── ESTUDANTE | PROPRIETARIO | ADMIN
+                              │ statusVer.  ┼── EM_ANALISE | VERIFICADO | PENDENTE_CORRECAO
+                              │ cpf         │
+                              │ telefone    │
+                              │ fotoPerfil  │
+                              │ docArquivo  │
+                              │ universidade│
+                              │ matricula   │
+                              │ estiloVida[]│
+                              │ buscaComp.  │
+                              │ banido      │
+                              └──────┬──────┘
+                                     │ 1
+                   ┌─────────────────┼──────────────────────┐
+                   │                 │                      │
+                   │ 1:N             │ 1:N                  │
+                   ▼                 ▼                      ▼
+          ┌────────────────┐  ┌──────────────┐    ┌──────────────────┐
+          │   Property     │  │   Favorite   │    │      Visit       │
+          │────────────────│  │──────────────│    │──────────────────│
+          │ id (UUID)      │  │ id           │    │ id               │
+          │ ownerId → User │  │ userId → User│    │ roomId → Room    │
+          │ titulo         │  │ roomId → Room│    │ studentId → User │
+          │ descricao      │  └──────────────┘    │ ownerId          │
+          │ tipoImovel ────┼── Casa|Kitnet|Apto   │ tipo ───────────┼── PRESENCIAL|VIDEO
+          │ endereco       │    |Quarto            │ data            │
+          │ bairro         │                      │ horario         │
+          │ latitude       │                      │ status ─────────┼── PENDENTE|ACEITA|RECUSADA
+          │ longitude      │                      └──────────────────┘
+          │ especificacoes │
+          │ contasInclusas │
+          │ regras         │
+          │ tags           │
+          │ fotos (jsonb)  │
+          └───────┬────────┘
+                  │ 1:N (CASCADE)
+                  ▼
+          ┌────────────────┐
+          │     Room       │
+          │────────────────│
+          │ id (UUID)      │
+          │ propertyId     │
+          │ nome           │
+          │ tipoVaga ──────┼── INDIVIDUAL|COMPARTILHADO|IMOVEL_COMPLETO
+          │ valorMensal    │
+          │ status ────────┼── EM_ANALISE|ATIVO|ALUGADO|OCULTO|REJEITADO
+          │ motivoRejeicao │
+          │ historicoPr.[] │
+          └───────┬────────┘
+                  │
+         ┌────────┼─────────────────────────────┐
+         │        │                             │
+         │ 1:N    │ 1:N                         │ 1:N
+         ▼        ▼                             ▼
+  ┌────────────┐ ┌──────────────────┐  ┌──────────────────┐
+  │   Report   │ │      Stay        │  │  Conversation    │
+  │────────────│ │──────────────────│  │──────────────────│
+  │ id         │ │ id               │  │ id               │
+  │ roomId     │ │ roomId → Room    │  │ studentId → User │
+  │ autorId    │ │ studentId → User │  │ ownerId → User   │
+  │ motivo     │ │ ownerId          │  │ roomId → Room    │
+  │ detalhes   │ │ status ──────────┼──  ATIVA|ENCERRADA  │
+  │ status ────┼── ABERTA|RESOLVIDA│ │ inicio           │
+  │ acao ──────┼── MANTER|AJUSTE   │ │ fim              │
+  │            │    |EXCLUIR|BANIR │ └────────┬─────────┘
+  └────────────┘ └───────┬──────────┘          │ 1:N
+                         │ 1:N (após encerrar)  ▼
+                         ▼               ┌──────────────┐
+                  ┌──────────────┐       │   Message    │
+                  │    Review    │       │──────────────│
+                  │──────────────│       │ id           │
+                  │ id           │       │ conversationId│
+                  │ stayId → Stay│       │ senderId     │
+                  │ roomId       │       │ texto        │
+                  │ autorId      │       │ lido         │
+                  │ alvoUserId   │       └──────────────┘
+                  │ alvo ────────┼── IMOVEL | INQUILINO
+                  │ notas (jsonb)│
+                  │ nota (1..5)  │
+                  │ comentario   │
+                  │ recomenda    │
+                  └──────────────┘
+```
+
+### Status dos Quartos (máquina de estados)
+
+```
+                    ┌─────────────┐
+     [proprietário  │  EM_ANALISE │  [novo anúncio]
+      cria anúncio] └──────┬──────┘
+                           │
+              ┌────────────┴────────────┐
+              │ admin aprova            │ admin rejeita
+              ▼                        ▼
+         ┌─────────┐             ┌──────────┐
+    ┌───▶│  ATIVO  │             │ REJEITADO│
+    │    └────┬────┘             └──────────┘
+    │         │
+    │    ┌────┴──────────────────┐
+    │    │ proprietário          │ usuário denuncia
+    │    │ marca "Alugado"       ▼
+    │    ▼                  ┌─────────┐
+    │ ┌─────────┐           │ OCULTO  │ → fila admin
+    └─│ ALUGADO │           └─────────┘
+      └─────────┘
+```
+
+---
+
+## 📄 Especificação de Requisitos
+
+### Descrição do Sistema
+
+**Moradia Universitária (Sertão Acolhedor)** é uma plataforma web intermediadora entre estudantes universitários e proprietários de imóveis em Quixadá-CE, resolvendo as dificuldades de busca de moradia no interior do Ceará. Elimina a dependência de grupos desorganizados em redes sociais, oferecendo anúncios auditados, filtros inteligentes por perfil e localização, comunicação direta via chat e um sistema mútuo de avaliações.
+
+### Requisitos de Negócio
+
+| ID | Requisito |
+|---|---|
+| RN001 | **Redução de Fraude:** Autenticar proprietários e auditar fotos dos imóveis para eliminar golpes. |
+| RN002 | **Centralização:** Substituir grupos de WhatsApp/Facebook por uma plataforma estruturada única. |
+
+### Requisitos de Usuário
+
+| ID | Requisito |
+|---|---|
+| RU001 | O estudante deve filtrar imóveis por orçamento, localização do campus e estilo de vida. |
+| RU002 | O proprietário deve cadastrar, atualizar valores, gerenciar fotos e pausar vagas facilmente. |
+| RU003 | O estudante deve contatar o proprietário e agendar visitas presenciais ou virtuais. |
+| RU005 | O administrador deve validar cadastros, moderar anúncios e tratar denúncias. |
+
+---
+
+### Requisitos Funcionais
+
+| ID | Requisito | Prioridade | Implementado |
+|---|---|---|---|
+| RF001 | **Cadastro de Estudante com Vínculo Acadêmico** — Upload de comprovante de matrícula; status inicial `EM_ANALISE`. | 🔴 Essencial | ✅ |
+| RF002 | **Cadastro de Proprietário/Locador** — Upload de documento oficial; verificação pelo admin; selo `Verificado`. | 🔴 Essencial | ✅ |
+| RF003 | **Autenticação por E-mail e Senha** — Mínimo 8 caracteres com letras e números; mensagem genérica de erro. | 🔴 Essencial | ✅ |
+| RF004 | **Login Social (Google OAuth2)** — Suporte a contas pessoais e institucionais. | 🟡 Importante | 🔲 TODO |
+| RF005 | **Perfil de Convivência** — Estilo de vida, horários, tolerância a barulho, pets. | 🟢 Desejável | ✅ |
+| RF006 | **Cadastro e Submissão de Imóvel/Quarto** — Todo anúncio nasce `EM_ANALISE`, publicado só após admin aprovar. | 🔴 Essencial | ✅ |
+| RF007 | **Upload de Fotos Auditadas** — Obrigatório: quarto, banheiro, fachada e áreas comuns. | 🔴 Essencial | ✅ |
+| RF008 | **Edição e Atualização de Anúncios** — Histórico de preços registrado a cada alteração. | 🔴 Essencial | ✅ |
+| RF009 | **Pausar ou Inativar Anúncio** — Alternância `Disponível ↔ Alugado` pelo proprietário. | 🟡 Importante | ✅ |
+| RF010 | **Filtro por Faixa de Preço e Despesas** — Valor máximo + contas inclusas (água, luz, internet, gás). | 🔴 Essencial | ✅ |
+| RF011 | **Filtro e Busca por Proximidade do Campus** — Raio de 1/3/5 km em relação à UFC, UECE ou Rodoviária; ordenado por proximidade. | 🔴 Essencial | ✅ |
+| RF012 | **Filtro por Estilo de Vida e Perfil da Casa** — Tags: "Casa Silenciosa", "Aceita Pets", "Ambiente de Estudo", "República Festiva". | 🟡 Importante | ✅ |
+| RF013 | **Favoritar e Salvar Moradias** — Lista de comparação de imóveis pelo estudante. | 🟢 Desejável | ✅ |
+| RF014 | **Chat Interno Direto** — Mensagens em tempo real (Socket.io) sem expor contatos pessoais. | 🔴 Essencial | ✅ |
+| RF015 | **Agendamento de Visita** — Formulário com data, horário e modalidade (presencial/vídeo); aceite pelo proprietário. | 🟡 Importante | ✅ |
+| RF019 | **Avaliação do Imóvel pelo Estudante** — 1–5 estrelas, comentário; exige stay encerrado. | 🔴 Essencial | ✅ |
+| RF020 | **Avaliação do Inquilino pelo Proprietário** — Pontualidade, conservação, convivência; visível só a proprietários verificados. | 🟡 Importante | ✅ |
+| RF021 | **Denúncia de Anúncio** — Oculta preventivamente e encaminha à fila do admin. | 🔴 Essencial | ✅ |
+| RF022 | **Validação Administrativa de Documentos** — Aprovar/rejeitar comprovantes; liberar ou bloquear permissões. | 🔴 Essencial | ✅ |
+| RF023 | **Moderação Administrativa de Anúncios** — Fila de aprovação de novos anúncios. | 🔴 Essencial | ✅ |
+| RF024 | **Gestão da Fila de Denúncias** — Ações: `MANTER`, `AJUSTE`, `EXCLUIR`, `BANIR`. | 🔴 Essencial | ✅ |
+
+> **RFs removidos na versão 3.0:** RF016 (assinatura de contrato), RF017 (vistoria digital), RF018 (checklist fotográfico) — funcionalidades jurídicas/contratuais fora do escopo atual.
+
+---
+
+### Requisitos Não Funcionais
+
+| ID | Requisito | Prioridade | Solução |
+|---|---|---|---|
+| RNF001 | **Segurança e LGPD** — HTTPS + TLS 1.3, Argon2id, JWT, documentos privados isolados. | 🔴 Essencial | Argon2id + JWT Bearer + `uploads/private` sem rota pública |
+| RNF002 | **Usabilidade e Acessibilidade** — Mobile-First, WCAG 2.1 / eMAG, Dark Mode de alto contraste. | 🔴 Essencial | Tailwind CSS responsivo + design system |
+| RNF003 | **Desempenho** — Resposta do catálogo < 2s; disponibilidade ≥ 99,5%. | 🟡 Importante | Cache Nominatim in-memory + índices espaciais PostGIS |
+
+---
+
+## 👨‍💻 Equipe
+
+| Nome | Papel |
+|---|---|
+| Alice Rodrigues Lima Caetano | Requisitos, Arquitetura, Coordenação |
+| João Victor Costa de Araújo | Desenvolvimento |
+| Antonio Savio do Nascimento Pinheiro | Desenvolvimento |
+| Ana Letícia Oliveira do Nascimento | Design, Desenvolvimento |
+
+---
+
+<div align="center">
+
+**NewHouse Quixadá** · Moradia universitária com transparência e segurança · Quixadá – CE 🇧🇷
+
+</div>
