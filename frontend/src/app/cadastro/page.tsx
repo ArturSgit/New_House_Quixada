@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import AuthShell from '@/components/AuthShell';
 import { api, setToken, upload } from '@/lib/api';
 import { HOME } from '@/lib/home';
 
@@ -56,28 +57,28 @@ export default function Cadastro() {
 
   const steps = ['Dados Pessoais', isStudent ? 'Vínculo Acadêmico' : 'Documento (opcional)', ...(isStudent ? ['Estilo de Vida'] : [])];
   return (
-    <main className="grid min-h-screen place-items-center py-10">
-      <div className="card w-[720px] space-y-6">
+    <AuthShell>
+      <div className="card w-full max-w-[720px] space-y-6">
         <ol className="flex gap-2 text-xs">{steps.map((s, i) => <li key={s} className={`flex-1 rounded-lg border p-2 ${i + 1 === step ? 'border-primary text-white' : 'border-line text-slate-500'}`}>Etapa {i + 1} · {s}</li>)}</ol>
         {err && <p role="alert" className="rounded-lg bg-danger/15 p-3 text-sm text-danger">{err}</p>}
 
         {step === 1 && (<div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {[['ESTUDANTE', '🎓 Sou Estudante'], ['PROPRIETARIO', '🏠 Sou Proprietário']].map(([v, l]) => (
               <button key={v} onClick={() => set('role', v)} className={`rounded-xl border-2 p-4 text-left ${f.role === v ? 'border-primary' : 'border-line'}`}>{l}</button>))}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div><label className="label">Nome Completo</label><input className="input" maxLength={100} value={f.nome} onChange={(e) => set('nome', e.target.value.replace(/[^\p{L} '-]/gu, ''))} /></div>
             <div><label className="label">CPF</label><input className="input" inputMode="numeric" maxLength={11} value={f.cpf} onChange={(e) => set('cpf', e.target.value.replace(/\D/g, '').slice(0, 11))} /></div>
             <div><label className="label">Telefone (WhatsApp)</label><input className="input" inputMode="numeric" maxLength={11} value={f.telefone} onChange={(e) => set('telefone', e.target.value.replace(/\D/g, '').slice(0, 11))} /></div>
             <div><label className="label">E-mail</label><input type="email" className="input" value={f.email} onChange={(e) => set('email', e.target.value)} /></div>
-            <div className="col-span-2"><label className="label">Criar Senha</label><input type="password" className="input" value={f.senha} onChange={(e) => set('senha', e.target.value)} />
+            <div className="sm:col-span-2"><label className="label">Criar Senha</label><input type="password" className="input" value={f.senha} onChange={(e) => set('senha', e.target.value)} />
               <p className={`mt-1 text-xs ${strong ? 'text-ok' : 'text-slate-500'}`}>{strong ? 'Senha forte' : 'Mínimo 8 caracteres, com letras e números'}</p></div>
           </div>
         </div>)}
 
         {step === 2 && (<div className="space-y-4">
-          {isStudent && (<div className="grid grid-cols-3 gap-4">
+          {isStudent && (<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div><label className="label">Universidade</label><select className="input" value={f.universidade} onChange={(e) => set('universidade', e.target.value)}><option>UFC - Campus Quixadá</option><option>UECE - FECLESC</option><option>IFCE</option><option>Unicatólica</option></select></div>
             <div><label className="label">Número de Matrícula</label><input className="input" inputMode="numeric" maxLength={6} value={f.matricula} onChange={(e) => set('matricula', e.target.value.replace(/\D/g, '').slice(0, 6))} /></div>
             <div><label className="label">Semestre de Ingresso</label><input className="input" placeholder="2026.1" value={f.semestreIngresso} onChange={(e) => set('semestreIngresso', e.target.value)} /></div>
@@ -103,6 +104,6 @@ export default function Cadastro() {
           <button className={step === last ? 'btn-ok' : 'btn-primary'} onClick={next} disabled={busy}>{step === last ? (busy ? 'Enviando...' : 'Finalizar Cadastro') : `Avançar para Etapa ${step + 1}`}</button>
         </div>
       </div>
-    </main>
+    </AuthShell>
   );
 }
