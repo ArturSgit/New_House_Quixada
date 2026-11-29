@@ -178,6 +178,13 @@ export default function NovoImovel() {
     }
   }
 
+  function removePhoto(group: keyof PhotoGroups, url: string) {
+    setF((previous) => ({
+      ...previous,
+      fotos: { ...previous.fotos, [group]: previous.fotos[group].filter((photo) => photo !== url) },
+    }));
+  }
+
   async function submit() {
     setErr('');
     const price = Number(f.valorMensal);
@@ -558,15 +565,42 @@ export default function NovoImovel() {
             <p className="text-sm text-slate-400">A foto de capa é obrigatória. Envie ao menos uma foto para cada ambiente exibido.</p>
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {requiredPhotoGroups(f.tipoImovel, f.especificacoes).map((key) => (
-                <label
-                  key={key}
-                  className={`grid h-32 cursor-pointer place-items-center rounded-xl border-2 border-dashed text-center text-sm ${
-                    f.fotos[key].length ? 'border-ok text-ok' : 'border-line text-slate-400'
-                  }`}
-                >
-                  <input type="file" multiple accept="image/*" className="hidden" onChange={(event) => addPhoto(key, event.target.files)} />
-                  {PHOTO_LABELS[key]}<br />{f.fotos[key].length ? `${f.fotos[key].length} foto(s)` : 'Enviar fotos'}
-                </label>
+                <div key={key} className="space-y-2">
+                  <label
+                    htmlFor={`fotos-${key}`}
+                    className={`grid h-32 cursor-pointer place-items-center rounded-xl border-2 border-dashed text-center text-sm ${
+                      f.fotos[key].length ? 'border-ok text-ok' : 'border-line text-slate-400'
+                    }`}
+                  >
+                    <input
+                      id={`fotos-${key}`}
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => {
+                        void addPhoto(key, event.currentTarget.files);
+                        event.currentTarget.value = '';
+                      }}
+                    />
+                    {PHOTO_LABELS[key]}<br />
+                    {f.fotos[key].length ? `${f.fotos[key].length} foto(s) — adicionar mais` : 'Enviar fotos'}
+                  </label>
+                  {f.fotos[key].map((url, index) => (
+                    <div key={`${url}-${index}`} className="flex items-center gap-2 rounded-lg border border-line p-2">
+                      <img src={url} alt={`${PHOTO_LABELS[key]} ${index + 1}`} className="h-14 w-14 rounded object-cover" />
+                      <span className="min-w-0 flex-1 truncate text-xs">{PHOTO_LABELS[key]} {index + 1}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remover foto ${index + 1} de ${PHOTO_LABELS[key]}`}
+                        className="btn-danger px-2 py-1 text-xs"
+                        onClick={() => removePhoto(key, url)}
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  ))}
+                </div>
               ))}
             </div>
           </section>
