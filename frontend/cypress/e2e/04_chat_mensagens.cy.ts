@@ -14,9 +14,11 @@ describe('Chat e Mensagens (RF014)', () => {
 
   before(() => {
     // Busca um quarto ativo para usar nos testes de chat
-    cy.request('GET', `${Cypress.env('apiUrl')}/rooms`).then((res) => {
-      const activeRoom = res.body.find((r: any) => r.status === 'ATIVO');
-      if (activeRoom) roomId = activeRoom.id;
+    cy.env(['apiUrl']).then(({ apiUrl }) => {
+      cy.request('GET', `${apiUrl}/rooms`).then((res) => {
+        const activeRoom = res.body.find((r: any) => r.status === 'ATIVO');
+        if (activeRoom) roomId = activeRoom.id;
+      });
     });
   });
 

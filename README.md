@@ -865,21 +865,21 @@ O projeto conta com duas suítes complementares de testes automatizados **End-to
 
 ```bash
 cd frontend
-
-# Instale o Cypress (caso ainda não esteja instalado no package.json)
-npm install --save-dev cypress
+npm install
 
 # Modo interativo (abre a interface gráfica do Cypress)
-npx cypress open
+npm exec cypress open
 
 # Modo headless (terminal / CI — executa todas as specs)
-npx cypress run
+npm run test:e2e
 
 # Executar apenas uma spec específica
-npx cypress run --spec "cypress/e2e/01_autenticacao.cy.ts"
+npm run test:e2e -- --spec "cypress/e2e/01_autenticacao.cy.ts"
 ```
 
-> **Dica:** para apontar para outra URL ou porta, sobrescreva com `--config baseUrl=http://localhost:3000 --env apiUrl=http://localhost:3002/api`.
+No PowerShell do Windows, use `npm.cmd` no lugar de `npm` se a política de execução bloquear `npm.ps1`.
+
+> **Pré-requisitos:** esta é uma suíte E2E, não unitária. Mantenha frontend (`http://localhost:3000`) e backend (`http://localhost:3001/api`) ativos, com o banco conectado e os usuários/dados de teste necessários. Para usar a API exposta pelo Docker Compose na porta `3002`, execute `npm run test:e2e -- --env apiUrl=http://localhost:3002/api`.
 
 ---
 

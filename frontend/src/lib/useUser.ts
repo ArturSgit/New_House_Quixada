@@ -11,15 +11,23 @@ export function useUser(required?: Role[]) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   useEffect(() => {
-    if (!getToken()) { setLoading(false); if (required) router.replace('/login'); return; }
+    const sessionToken = getToken();
+    if (!sessionToken) { setLoading(false); if (required) router.replace('/login'); return; }
+    let active = true;
     api('/auth/me')
       .then(({ token, ...u }) => {
+        if (!active || getToken() !== sessionToken) return;
         setToken(token);
         if (required && !required.includes(u.role)) router.replace('/catalogo');
         else setUser(u);
       })
-      .catch(() => { clearToken(); if (required) router.replace('/login'); })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!active || getToken() !== sessionToken) return;
+        clearToken();
+        if (required) router.replace('/login');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []); // eslint-disable-line
   return { user, loading };
 }

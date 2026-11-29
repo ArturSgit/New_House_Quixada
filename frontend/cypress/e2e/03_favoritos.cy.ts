@@ -32,10 +32,12 @@ describe('Favoritos (RF013)', () => {
 
     cy.get('[data-testid="btn-favorite"]').first().as('btnFav');
     cy.get('@btnFav').click();
-    // Após clicar o botão deve ter classe ou atributo de ativo
-    cy.get('@btnFav').should('have.class', 'favorited')
-      .or('have.attr', 'aria-pressed', 'true')
-      .or('have.css', 'color', 'rgb(239, 68, 68)'); // text-red-500 do Tailwind
+    cy.get('@btnFav').should(($button) => {
+      const isFavorited = $button.hasClass('favorited')
+        || $button.attr('aria-pressed') === 'true'
+        || $button.css('color') === 'rgb(239, 68, 68)';
+      expect(isFavorited).to.be.true;
+    });
   });
 
   it('CT-FAV-03 | remover imóvel dos favoritos o tira da lista', () => {
@@ -43,9 +45,11 @@ describe('Favoritos (RF013)', () => {
     cy.visit('/favoritos');
     cy.get('[data-testid="btn-favorite"]').first().click();
     cy.wait('@removeFav').its('response.statusCode').should('eq', 200);
-    // Aguarda atualização da lista
-    cy.get('[data-testid="property-card"]').should('have.length', 0)
-      .or(() => cy.contains(/nenhum favorito|lista vazia/i));
+    cy.get('body').should(($body) => {
+      const noCards = $body.find('[data-testid="property-card"]').length === 0;
+      const emptyState = /nenhum favorito|lista vazia/i.test($body.text());
+      expect(noCards || emptyState).to.be.true;
+    });
   });
 
   it('CT-FAV-04 | página de favoritos sem login redireciona para /login', () => {

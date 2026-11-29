@@ -14,9 +14,11 @@ describe('Visitas (RF015)', () => {
   let activeRoomId: string;
 
   before(() => {
-    cy.request('GET', `${Cypress.env('apiUrl')}/rooms`).then((res) => {
-      const room = res.body.find((r: any) => r.status === 'ATIVO');
-      if (room) activeRoomId = room.id;
+    cy.env(['apiUrl']).then(({ apiUrl }) => {
+      cy.request('GET', `${apiUrl}/rooms`).then((res) => {
+        const room = res.body.find((r: any) => r.status === 'ATIVO');
+        if (room) activeRoomId = room.id;
+      });
     });
   });
 
