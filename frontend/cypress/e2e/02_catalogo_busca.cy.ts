@@ -55,6 +55,7 @@ describe('Catálogo e Busca', () => {
     cy.intercept('GET', '**/api/rooms/*', { body: MOCK_DETAIL }).as('getRoomDetail');
     cy.visit('/catalogo');
     cy.wait('@getRooms');
+    cy.get(CARD).should('have.length.greaterThan', 0);
   });
 
   it('CT-CAT-01 | catálogo carrega e exibe ao menos um card de imóvel', () => {
@@ -72,9 +73,11 @@ describe('Catálogo e Busca', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
+
+    cy.intercept('GET', '**/api/rooms?*', { body: MOCK_ROOMS }).as('filteredRooms');
     cy.contains('button', 'Filtrar anúncios').click();
 
-    cy.wait('@getRooms').its('request.url').should('include', `maxPreco=${limite}`);
+    cy.wait('@filteredRooms').its('request.url').should('include', `maxPreco=${limite}`);
     cy.get(`${CARD} .text-lg.font-bold`).each(($el) => {
       const valor = parseFloat($el.text().replace('R$', '').replace('/mês', '').replace(/\./g, '').replace(',', '.').trim());
       expect(valor).to.be.lte(limite);
@@ -83,9 +86,10 @@ describe('Catálogo e Busca', () => {
 
   it('CT-CAT-03 | filtro por campus UFC retorna imóveis com distância informada', () => {
     cy.get('#campus').select('UFC');
+    cy.intercept('GET', '**/api/rooms?*', { body: MOCK_ROOMS }).as('filteredRooms');
     cy.contains('button', 'Filtrar anúncios').click();
 
-    cy.wait('@getRooms').its('request.url').should('include', 'campus=UFC');
+    cy.wait('@filteredRooms').its('request.url').should('include', 'campus=UFC');
     cy.get(CARD).should('have.length.greaterThan', 0);
     cy.get(CARD).first().invoke('text').should('match', /km|\d+\s*m\b/i);
   });
@@ -93,9 +97,10 @@ describe('Catálogo e Busca', () => {
   it('CT-CAT-04 | filtro por faixa de distância Até 1 km com campus UECE envia parâmetro', () => {
     cy.get('#campus').select('UECE');
     cy.contains('button', 'Até 1 km').click();
+    cy.intercept('GET', '**/api/rooms?*', { body: MOCK_ROOMS }).as('filteredRooms');
     cy.contains('button', 'Filtrar anúncios').click();
 
-    cy.wait('@getRooms').then(({ request }) => {
+    cy.wait('@filteredRooms').then(({ request }) => {
       expect(request.url).to.include('campus=UECE');
       expect(request.url).to.include('faixaDistancia=ATE_1KM');
     });
@@ -103,16 +108,18 @@ describe('Catálogo e Busca', () => {
 
   it('CT-CAT-05 | filtro "Todos inclusos" marca contaInclusa=TODOS na requisição', () => {
     cy.contains('button', 'Todos inclusos').click();
+    cy.intercept('GET', '**/api/rooms?*', { body: MOCK_ROOMS }).as('filteredRooms');
     cy.contains('button', 'Filtrar anúncios').click();
 
-    cy.wait('@getRooms').its('request.url').should('include', 'contaInclusa=TODOS');
+    cy.wait('@filteredRooms').its('request.url').should('include', 'contaInclusa=TODOS');
   });
 
   it('CT-CAT-06 | filtro por tag "Casa Silenciosa" envia tags na requisição', () => {
     cy.contains('span.chip', 'Casa Silenciosa').click();
+    cy.intercept('GET', '**/api/rooms?*', { body: MOCK_ROOMS }).as('filteredRooms');
     cy.contains('button', 'Filtrar anúncios').click();
 
-    cy.wait('@getRooms').its('request.url').should('include', 'tags=');
+    cy.wait('@filteredRooms').its('request.url').should('include', 'tags=');
   });
 
   it('CT-CAT-07 | busca sem resultados exibe mensagem de lista vazia', () => {
