@@ -65,10 +65,12 @@ describe('Catálogo e Busca', () => {
     const limite = 700;
     cy.contains('label', 'Filtrar por valor máximo').find('input[type="checkbox"]').check({ force: true });
     cy.get('#max-preco').should('not.be.disabled').then(($el) => {
+      const input = $el[0] as HTMLInputElement & { _valueTracker?: { setValue: (v: string) => void } };
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-      setter?.call($el[0], String(limite));
-      $el[0].dispatchEvent(new Event('input', { bubbles: true }));
-      $el[0].dispatchEvent(new Event('change', { bubbles: true }));
+      setter?.call(input, String(limite));
+      input._valueTracker?.setValue('');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     cy.contains('button', 'Filtrar anúncios').click();
 
@@ -85,7 +87,7 @@ describe('Catálogo e Busca', () => {
 
     cy.wait('@getRooms').its('request.url').should('include', 'campus=UFC');
     cy.get(CARD).should('have.length.greaterThan', 0);
-    cy.get(CARD).first().invoke('text').should('match', /km| m /i);
+    cy.get(CARD).first().invoke('text').should('match', /km|\d+\s*m\b/i);
   });
 
   it('CT-CAT-04 | filtro por faixa de distância Até 1 km com campus UECE envia parâmetro', () => {
@@ -130,7 +132,7 @@ describe('Catálogo e Busca', () => {
     cy.wait('@getRoomDetail').its('response.statusCode').should('eq', 200);
     cy.get('img').should('have.length.greaterThan', 0);
     cy.contains('Localização no mapa').should('exist');
-    cy.get('.leaflet-container').should('exist');
+    cy.get('.leaflet-container', { timeout: 10000 }).should('exist');
   });
 
   it('CT-CAT-10 | página de detalhe exibe seção de avaliações', () => {

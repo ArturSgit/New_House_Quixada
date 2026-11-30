@@ -94,9 +94,9 @@ describe('Chat e Mensagens (RF014)', () => {
 
     cy.visit('/mensagens');
     cy.wait('@getConvs');
-    cy.contains('button', 'Proprietário Teste').click();
+    cy.contains('aside li', 'Proprietário Teste').click();
     cy.wait('@getMessages').its('response.statusCode').should('eq', 200);
-    cy.contains('Olá, o quarto ainda está disponível?').should('exist');
+    cy.contains('section p', 'Olá, o quarto ainda está disponível?').should('exist');
   });
 
   it('CT-MSG-04 | campo de mensagem permite digitar texto após selecionar conversa', () => {
@@ -105,11 +105,11 @@ describe('Chat e Mensagens (RF014)', () => {
 
     cy.visit('/mensagens');
     cy.wait('@getConvs');
-    cy.contains('button', 'Proprietário Teste').click();
+    cy.contains('aside li', 'Proprietário Teste').click();
     cy.wait('@getMessages');
 
     const texto = `Tenho interesse no imóvel! — ${Date.now()}`;
-    cy.get('input[placeholder="Escreva uma mensagem..."]').type(texto).should('have.value', texto);
+    cy.get('input[placeholder="Escreva sua mensagem..."]').type(texto).should('have.value', texto);
     cy.contains('button', 'Enviar').should('be.visible');
   });
 
@@ -119,11 +119,11 @@ describe('Chat e Mensagens (RF014)', () => {
 
     cy.visit('/mensagens');
     cy.wait('@getConvs');
-    cy.contains('button', 'Proprietário Teste').click();
+    cy.contains('aside li', 'Proprietário Teste').click();
     cy.wait('@getMessages');
 
     cy.contains('button', 'Enviar').click();
-    cy.contains('Olá, o quarto ainda está disponível?').should('have.length', 1);
+    cy.get('section p').should('have.length', 1);
   });
 
   it('CT-MSG-06 | indicador de mensagens não lidas aparece na navbar quando count > 0', () => {
