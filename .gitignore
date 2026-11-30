@@ -11,3 +11,9 @@ uploads/
 .DS_Store
 .vscode/
 coverage/
+frontend/cypress/screenshots/
+frontend/cypress/videos/
+tests/selenium/.venv/
+__pycache__/
+*.pyc
+New_House_Quixada/
