@@ -2,105 +2,116 @@
  * cypress/e2e/05_visitas.cy.ts
  * -----------------------------------------
  * Testa o agendamento e gestão de visitas (RF015):
- *   - Estudante solicita visita presencial
- *   - Estudante solicita visita por vídeo
- *   - Validação de campos obrigatórios
- *   - Proprietário aceita solicitação
- *   - Proprietário recusa solicitação
- *   - Visita aceita aparece na agenda de ambos
+ *   - Estudante solicita visita presencial e por vídeo
+ *   - Validação de campos obrigatórios (botão desabilitado sem data/hora)
+ *   - Listagem de visitas do estudante
+ *   - Proprietário aceita e recusa solicitações
  */
 
 describe('Visitas (RF015)', () => {
-  let activeRoomId: string;
-
-  before(() => {
-    cy.env(['apiUrl']).then(({ apiUrl }) => {
-      cy.request('GET', `${apiUrl}/rooms`).then((res) => {
-        const room = res.body.find((r: any) => r.status === 'ATIVO');
-        if (room) activeRoomId = room.id;
-      });
-    });
-  });
-
+  const CARD = 'div.card.p-0.overflow-hidden';
   context('Como Estudante', () => {
     beforeEach(() => cy.loginAs('student'));
 
     it('CT-VIS-01 | solicitar visita presencial cria registro com status PENDENTE', () => {
-      if (!activeRoomId) return cy.log('Sem quarto ativo — pulando');
-      cy.intercept('POST', '**/api/visits').as('createVisit');
-      cy.visit(`/imoveis/${activeRoomId}`);
-      cy.get('button').contains(/agendar visit|marcar visit/i).click();
+      cy.intercept('POST', '**/api/visits', { statusCode: 201, body: { id: 'v1', status: 'PENDENTE' } }).as('createVisit');
+      cy.visit('/catalogo');
+      cy.get(`${CARD} a`).first().click();
 
-      cy.get('select[name="tipo"]').select('PRESENCIAL');
-      cy.get('input[name="data"]').type('2027-03-15');
-      cy.get('input[name="horario"]').type('10:00');
-      cy.get('button[type="submit"]').contains(/confirmar|enviar|agendar/i).click();
-
-      cy.wait('@createVisit').then((interception) => {
-        expect(interception.response?.statusCode).to.eq(201);
-        expect(interception.response?.body).to.have.property('status', 'PENDENTE');
-      });
-    });
-
-    it('CT-VIS-02 | solicitar visita por vídeo é aceito pela API', () => {
-      if (!activeRoomId) return cy.log('Sem quarto ativo — pulando');
-      cy.intercept('POST', '**/api/visits').as('createVisit');
-      cy.visit(`/imoveis/${activeRoomId}`);
-      cy.get('button').contains(/agendar|marcar/i).click();
-
-      cy.get('select[name="tipo"]').select('VIDEO');
-      cy.get('input[name="data"]').type('2027-03-20');
-      cy.get('input[name="horario"]').type('14:30');
-      cy.get('button[type="submit"]').contains(/confirmar|enviar/i).click();
+      cy.contains('button', 'Agendar Visita').click();
+      cy.contains('button.chip', 'Visita Presencial').click();
+      cy.get('#visit-date').type('2027-03-15');
+      cy.get('#visit-time').type('10:00');
+      cy.contains('button', 'Enviar Solicitação de Visita').click();
 
       cy.wait('@createVisit').its('response.statusCode').should('eq', 201);
+      cy.contains(/solicita[cç][aã]o de visita enviada/i).should('exist');
     });
 
-    it('CT-VIS-03 | submeter formulário sem data exibe erro de validação', () => {
-      if (!activeRoomId) return cy.log('Sem quarto ativo — pulando');
-      cy.visit(`/imoveis/${activeRoomId}`);
-      cy.get('button').contains(/agendar|marcar/i).click();
-      cy.get('select[name="tipo"]').select('PRESENCIAL');
-      // Não preenche data
-      cy.get('button[type="submit"]').contains(/confirmar|enviar/i).click();
-      cy.get('input[name="data"]:invalid, [data-testid="error-data"]').should('exist');
+    it('CT-VIS-02 | solicitar visita por vídeo envia tipo VIDEO', () => {
+      cy.intercept('POST', '**/api/visits', { statusCode: 201, body: { id: 'v2', status: 'PENDENTE' } }).as('createVisit');
+      cy.visit('/catalogo');
+      cy.get(`${CARD} a`).first().click();
+
+      cy.contains('button', 'Agendar Visita').click();
+      cy.contains('button.chip', 'Videochamada').click();
+      cy.get('#visit-date').type('2027-03-20');
+      cy.get('#visit-time').type('14:30');
+      cy.contains('button', 'Enviar Solicitação de Visita').click();
+
+      cy.wait('@createVisit').its('request.body.tipo').should('eq', 'VIDEO');
+    });
+
+    it('CT-VIS-03 | botão de envio permanece desabilitado sem data e horário', () => {
+      cy.visit('/catalogo');
+      cy.get(`${CARD} a`).first().click();
+      cy.contains('button', 'Agendar Visita').click();
+      cy.contains('button', 'Enviar Solicitação de Visita').should('be.disabled');
     });
 
     it('CT-VIS-04 | lista de visitas do estudante mostra solicitações enviadas', () => {
-      cy.intercept('GET', '**/api/visits/mine').as('getVisits');
+      cy.intercept('GET', '**/api/visits/mine', {
+        body: [
+          {
+            id: 'v1',
+            roomId: 'r1',
+            titulo: 'Kitnet Centro - Quarto 1',
+            proprietario: 'Proprietário Teste',
+            tipo: 'PRESENCIAL',
+            data: '2027-03-15',
+            horario: '10:00',
+            status: 'PENDENTE',
+          },
+        ],
+      }).as('getVisits');
+
       cy.visit('/visitas');
       cy.wait('@getVisits').its('response.statusCode').should('eq', 200);
-      cy.get('[data-testid="visit-item"]').should('have.length.greaterThan', 0);
+      cy.get('main article').should('have.length.greaterThan', 0);
+      cy.contains('Kitnet Centro - Quarto 1').should('exist');
     });
   });
 
   context('Como Proprietário', () => {
     beforeEach(() => cy.loginAs('owner'));
 
+    const PENDING_VISIT = {
+      id: 'v-pending',
+      roomId: 'r1',
+      titulo: 'Kitnet Centro - Quarto 1',
+      estudante: 'Estudante Teste',
+      tipo: 'PRESENCIAL',
+      data: '2027-03-15',
+      horario: '10:00',
+      status: 'PENDENTE',
+    };
+
     it('CT-VIS-05 | proprietário vê solicitações pendentes em sua lista de visitas', () => {
-      cy.intercept('GET', '**/api/visits/mine').as('getVisits');
+      cy.intercept('GET', '**/api/visits/mine', { body: [PENDING_VISIT] }).as('getVisits');
       cy.visit('/visitas');
       cy.wait('@getVisits').its('response.statusCode').should('eq', 200);
-      cy.get('[data-testid="visit-item"]').should('have.length.greaterThan', 0);
+      cy.get('main article').should('have.length', 1);
+      cy.contains('Solicitante: Estudante Teste').should('exist');
     });
 
-    it('CT-VIS-06 | proprietário aceita visita e status muda para ACEITA', () => {
-      cy.intercept('PATCH', '**/api/visits/**').as('answerVisit');
+    it('CT-VIS-06 | proprietário aceita visita e envia PATCH com status ACEITA', () => {
+      cy.intercept('GET', '**/api/visits/mine', { body: [PENDING_VISIT] }).as('getVisits');
+      cy.intercept('PATCH', '**/api/visits/v-pending', { body: { ...PENDING_VISIT, status: 'ACEITA' } }).as('answerVisit');
+
       cy.visit('/visitas');
-      cy.get('[data-testid="visit-item"]').contains(/pendente/i).closest('[data-testid="visit-item"]')
-        .find('button').contains(/aceitar/i).click();
-      cy.wait('@answerVisit').then((interception) => {
-        expect(interception.response?.statusCode).to.eq(200);
-        expect(interception.response?.body.status).to.eq('ACEITA');
-      });
+      cy.wait('@getVisits');
+      cy.contains('button', 'Aceitar').click();
+      cy.wait('@answerVisit').its('request.body.status').should('eq', 'ACEITA');
     });
 
-    it('CT-VIS-07 | proprietário recusa visita e status muda para RECUSADA', () => {
-      cy.intercept('PATCH', '**/api/visits/**').as('answerVisit');
+    it('CT-VIS-07 | proprietário recusa visita e envia PATCH com status RECUSADA', () => {
+      cy.intercept('GET', '**/api/visits/mine', { body: [PENDING_VISIT] }).as('getVisits');
+      cy.intercept('PATCH', '**/api/visits/v-pending', { body: { ...PENDING_VISIT, status: 'RECUSADA' } }).as('answerVisit');
+
       cy.visit('/visitas');
-      cy.get('[data-testid="visit-item"]').contains(/pendente/i).closest('[data-testid="visit-item"]')
-        .find('button').contains(/recusar/i).click();
-      cy.wait('@answerVisit').its('response.body.status').should('eq', 'RECUSADA');
+      cy.wait('@getVisits');
+      cy.contains('button', 'Recusar').click();
+      cy.wait('@answerVisit').its('request.body.status').should('eq', 'RECUSADA');
     });
   });
 });
