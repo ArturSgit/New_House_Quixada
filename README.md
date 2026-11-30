@@ -30,6 +30,7 @@ Anúncios auditados · Chat em tempo real · Avaliações bidirecionais · Filtr
 10. [📐 Modelo de Domínio](#-modelo-de-domínio)
 11. [📄 Especificação de Requisitos](#-especificação-de-requisitos)
 12. [🧪 Testes Automatizados (Cypress & Selenium)](#-testes-automatizados-cypress--selenium)
+13. [☁️ Deploy em VPS com Docker & Uso em Produção](#️-deploy-em-vps-com-docker--uso-em-produção)
 
 ---
 
@@ -148,33 +149,51 @@ O protótipo cobre os principais fluxos: cadastro, catálogo, detalhe de imóvel
 
 A plataforma adota **Arquitetura Modular em Camadas** orientada aos princípios de **Separação de Responsabilidades (SoC)** e **Domain-Driven Design (DDD)**, com modelo **Cliente-Servidor Desacoplado**.
 
-```
-┌─────────────────────────────────────────────────────┐
-│                     CLIENTE                         │
-│    Next.js 14 · React 18 · TypeScript · Tailwind    │
-│            (SSR + CSR híbrido)                      │
-└─────────────────┬───────────────────────────────────┘
-                  │  REST / JSON  +  WebSocket (Socket.io)
-┌─────────────────▼───────────────────────────────────┐
-│                    BACK-END                         │
-│       NestJS 10 (Node.js) — Modular / DDD           │
-│  Auth │ Properties │ Visits │ Messages │ Admin       │
-│  Stays │ Favorites │ Uploads                        │
-└──────────┬────────────────────────┬─────────────────┘
-           │  TypeORM               │  Redis
-┌──────────▼────────┐    ┌──────────▼─────────────────┐
-│  PostgreSQL 16    │    │   Redis 7 (cache / sessão)  │
-│  + PostGIS 3.4    │    └────────────────────────────┘
-│  (dados + geo)    │
-└───────────────────┘
-           │
-┌──────────▼─────────────────────────────────────────┐
-│  Armazenamento de Arquivos                         │
-│  uploads/public  — fotos dos imóveis (servidas     │
-│                    estaticamente em /files/:nome)  │
-│  uploads/private — documentos dos usuários         │
-│                    (acesso restrito ao ADMIN)      │
-└────────────────────────────────────────────────────┘
+> 📄 Documentação completa da arquitetura modular: [ARQUITETURA_MODULAR.md](docs/Arquitetura/ARQUITETURA_MODULAR.md)
+
+```mermaid
+flowchart TB
+    subgraph Client["Camada de Apresentação — Frontend (Next.js 14 / React 18)"]
+        Pages["Páginas App Router (/catalogo, /imoveis/[id], /favoritos, /visitas, /mensagens, /avaliacoes, /proprietario, /admin)"]
+        Components["Componentes UI (Navbar, PropertyCard, LocationMap, LocationPicker, Modal)"]
+        ClientLib["Serviços & Hooks (api.ts, useUser.ts, locations.ts)"]
+        Pages --> Components
+        Pages --> ClientLib
+    end
+
+    Client -- "HTTPS / REST JSON (/api/*)" --> Common
+    Client -- "WebSocket (Socket.io)" --> MessagesMod
+
+    subgraph Backend["Camada de Negócio — Backend Modular (NestJS 10)"]
+        Common["Módulo Comum (AuthGuard JWT, @Roles RBAC, CORS)"]
+
+        subgraph CoreModules["Módulos de Domínio (AppModule)"]
+            AuthMod["AuthModule (/api/auth)"]
+            PropMod["PropertiesModule (/api/rooms, /api/properties)"]
+            FavMod["FavoritesModule (/api/favorites)"]
+            VisitMod["VisitsModule (/api/visits)"]
+            MessagesMod["MessagesModule (/api/conversations + ChatGateway)"]
+            StayMod["StaysModule (/api/stays, /api/reviews)"]
+            UploadMod["UploadsModule (/api/uploads, /files/*)"]
+            AdminMod["AdminModule (/api/admin, /api/reports)"]
+        end
+
+        Common -. "Protege rotas" .-> CoreModules
+        Entities["Entidades TypeORM (User, Property, Room, Favorite, Visit, Conversation, Message, Stay, Review, Report)"]
+        CoreModules --> Entities
+    end
+
+    subgraph Data["Persistência, Cache e Storage"]
+        PG[("PostgreSQL 16 + PostGIS 3.4")]
+        Redis[("Redis 7")]
+        PublicFS["uploads/public (Fotos públicas)"]
+        PrivateFS["uploads/private (Documentos restritos)"]
+    end
+
+    Entities --> PG
+    PropMod -. "Cache" .-> Redis
+    UploadMod --> PublicFS
+    UploadMod --> PrivateFS
 ```
 
 ---
@@ -907,6 +926,66 @@ pytest -v test_02_catalogo_busca.py
 ```
 
 > **Variáveis opcionais do Selenium:** `E2E_BASE_URL` (padrão `http://localhost:3000`), `E2E_API_URL` (padrão `http://localhost:3002/api`), `TEST_STUDENT_EMAIL`, `TEST_STUDENT_PASS`, `TEST_OWNER_EMAIL`, `TEST_OWNER_PASS`, `TEST_ADMIN_EMAIL`, `TEST_ADMIN_PASS`.
+
+---
+
+## ☁️ Deploy em VPS com Docker & Uso em Produção
+
+### Provedor Recomendado
+
+Para hospedar a stack completa (**Next.js + NestJS + PostgreSQL/PostGIS + Redis**), a opção recomendada é a **Hetzner Cloud (CX22 — 2 vCPU, 4 GB RAM, NVMe)** pelo melhor custo-benefício, ou **Oracle Cloud (Always Free ARM)** para custo zero (alternativamente, **DigitalOcean Droplet** de 2–4 GB RAM).
+
+### Subindo a Aplicação na VPS
+
+```bash
+# 1. Na VPS (Ubuntu 24.04), instale o Docker
+curl -fsSL https://get.docker.com | sh
+
+# 2. Clone o repositório e configure o .env de produção
+git clone https://github.com/ArturSgit/New_House_Quixada.git
+cd New_House_Quixada
+
+cat << 'EOF' > .env
+POSTGRES_PORT=5432
+REDIS_PORT=6380
+BACKEND_PORT=3002
+FRONTEND_PORT=3000
+JWT_SECRET=troque-por-uma-chave-segura-de-64-caracteres
+EOF
+
+# 3. Suba todos os containers
+docker compose up -d --build
+```
+
+Para publicar com domínio e **HTTPS (TLS 1.3)**, configure um proxy reverso **Nginx + Certbot** apontando para `127.0.0.1:3000` (Frontend) e `127.0.0.1:3002` (API + WebSocket) e atualize `FRONTEND_URL`, `API_URL`, `NEXT_PUBLIC_API_URL` e `NEXT_PUBLIC_WS_URL` no `docker-compose.yml`.
+
+### Como Usar a Aplicação em Deploy
+
+1. Acesse a URL pública do frontend (ex.: `http://SEU_IP_VPS:3000` ou `https://seudominio.com`).
+2. **Estudante:** clique em **Criar nova conta** (`/cadastro`), envie o comprovante de matrícula e aguarde aprovação; após logado, filtre imóveis por campus/preço em `/catalogo`, favorite, agende visitas e converse via chat.
+3. **Proprietário:** cadastre-se como proprietário, envie documento com foto; após aprovação do Admin, publique quartos em `/proprietario/novo` e gerencie disponibilidade, visitas e moradias em `/proprietario`.
+4. **Administrador:** acesse `/admin` para validar documentos de usuários, aprovar anúncios em análise e moderar denúncias.
+
+### 🧪 Rodando os Testes Cypress Contra a Aplicação em Deploy
+
+Com a aplicação publicada na VPS (por IP ou domínio HTTPS), aponte o `baseUrl` e o `apiUrl` do Cypress para o endereço do servidor em deploy:
+
+```bash
+cd frontend
+npm install
+
+# Apontando para VPS por IP e porta padrão do Docker Compose
+npx cypress run --browser chrome \
+  --config baseUrl=http://SEU_IP_VPS:3000 \
+  --env apiUrl=http://SEU_IP_VPS:3002/api
+
+# Ou apontando para domínio com HTTPS (proxy reverso Nginx)
+npx cypress run --browser chrome \
+  --config baseUrl=https://seudominio.com \
+  --env apiUrl=https://api.seudominio.com/api
+```
+
+> **Dica:** para validar apenas uma spec específica no ambiente de deploy (ex.: catálogo), acrescente `--spec "cypress/e2e/02_catalogo_busca.cy.ts"`.
 
 ---
 
