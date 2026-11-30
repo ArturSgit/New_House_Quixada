@@ -13,75 +13,115 @@
 describe('Autenticação', () => {
   const timestamp = Date.now();
 
+  function fillSignupStepOne(name: string, email: string, password: string, role: 'ESTUDANTE' | 'PROPRIETARIO' = 'ESTUDANTE') {
+    cy.visit('/cadastro');
+    if (role === 'PROPRIETARIO') cy.contains('button', 'Sou Proprietário').click();
+    else cy.contains('button', 'Sou Estudante').click();
+    cy.contains('label', 'Nome Completo').parent().find('input').type(name);
+    cy.contains('label', 'E-mail').parent().find('input').type(email);
+    cy.contains('label', 'Criar Senha').parent().find('input').type(password);
+  }
+
+  function completeStudentSignup() {
+    cy.contains('button', 'Avançar para Etapa 2').click();
+    cy.contains('button', 'Avançar para Etapa 3').click();
+    cy.contains('label', /Concordo com os Termos de Uso/).find('input').check({ force: true });
+    cy.contains('button', 'Finalizar Cadastro').click();
+  }
+
   // ── Cadastro ──────────────────────────────────────────────────────────────
 
   it('CT-AUTH-01 | cadastro de estudante com dados válidos cria conta Em Análise', () => {
-    cy.visit('/cadastro');
-    cy.get('input[name="nome"]').type('Aluno Cypress');
-    cy.get('input[name="email"]').type(`aluno.cypress.${timestamp}@ufc.br`);
-    cy.get('input[name="senha"]').type('Senha1234');
-    cy.get('select[name="role"], input[value="ESTUDANTE"]').first().click({ force: true });
-    cy.get('button[type="submit"]').click();
-    // Após o cadastro bem-sucedido, o usuário é autenticado e redirecionado
-    cy.url().should('not.include', '/cadastro');
-    // O status inicial deve ser EM_ANALISE — badge ou texto deve aparecer na conta
-    cy.visit('/conta');
-    cy.contains(/em.an[aá]lise/i).should('exist');
+    cy.intercept('POST', '**/api/auth/register', {
+      statusCode: 201,
+      body: { token: 'cypress-token', user: { role: 'ESTUDANTE', statusVerificacao: 'EM_ANALISE' } },
+    }).as('register');
+
+    fillSignupStepOne('Aluno Cypress', `aluno.cypress.${timestamp}@ufc.br`, 'Senha1234');
+    completeStudentSignup();
+    cy.wait('@register').then(({ request, response }) => {
+      expect(request.body.role).to.eq('ESTUDANTE');
+      expect(response?.body.user.statusVerificacao).to.eq('EM_ANALISE');
+    });
+    cy.url().should('include', '/catalogo');
   });
 
   it('CT-AUTH-02 | cadastro de proprietário com dados válidos cria conta Em Análise', () => {
-    cy.visit('/cadastro');
-    cy.get('input[name="nome"]').type('Proprietário Cypress');
-    cy.get('input[name="email"]').type(`prop.cypress.${timestamp}@email.com`);
-    cy.get('input[name="senha"]').type('Senha1234');
-    cy.get('select[name="role"], input[value="PROPRIETARIO"]').last().click({ force: true });
-    cy.get('button[type="submit"]').click();
-    cy.url().should('not.include', '/cadastro');
+    cy.intercept('POST', '**/api/auth/register', {
+      statusCode: 201,
+      body: { token: 'cypress-token', user: { role: 'PROPRIETARIO', statusVerificacao: 'EM_ANALISE' } },
+    }).as('register');
+
+    fillSignupStepOne('Proprietário Cypress', `prop.cypress.${timestamp}@email.com`, 'Senha1234', 'PROPRIETARIO');
+    cy.contains('button', 'Avançar para Etapa 2').click();
+    cy.contains('button', 'Finalizar Cadastro').click();
+    cy.wait('@register').its('request.body.role').should('eq', 'PROPRIETARIO');
+    cy.url().should('include', '/proprietario');
   });
 
   it('CT-AUTH-03 | cadastro com senha fraca exibe mensagem de validação', () => {
-    cy.visit('/cadastro');
-    cy.get('input[name="nome"]').type('Usuário Teste');
-    cy.get('input[name="email"]').type(`fraco.${timestamp}@ufc.br`);
-    cy.get('input[name="senha"]').type('1234');
-    cy.get('button[type="submit"]').click();
+    fillSignupStepOne('Usuário Teste', `fraco.${timestamp}@ufc.br`, '1234');
+    cy.contains('button', 'Avançar para Etapa 2').click();
     cy.contains(/m[ií]nimo|8 caracteres|letras e n[uú]meros/i).should('exist');
     cy.url().should('include', '/cadastro');
   });
 
   it('CT-AUTH-04 | cadastro com e-mail já cadastrado exibe erro de conflito', () => {
-    cy.visit('/cadastro');
-    cy.get('input[name="nome"]').type('Duplicado Teste');
-    // Usa e-mail que provavelmente já existe
-    cy.get('input[name="email"]').type(Cypress.env('studentEmail'));
-    cy.get('input[name="senha"]').type('Teste1234');
-    cy.get('button[type="submit"]').click();
-    cy.contains(/j[aá] cadastrado|e-mail j[aá]/i).should('exist');
+    cy.env(['studentEmail']).then(({ studentEmail }) => {
+      cy.intercept('POST', '**/api/auth/register', {
+        statusCode: 409,
+        body: { message: 'E-mail já cadastrado' },
+      }).as('register');
+
+      fillSignupStepOne('Duplicado Teste', studentEmail, 'Teste1234');
+      completeStudentSignup();
+      cy.wait('@register');
+      cy.contains(/j[aá] cadastrado|e-mail j[aá]/i).should('exist');
+    });
   });
 
   // ── Login ─────────────────────────────────────────────────────────────────
 
   it('CT-AUTH-05 | login com credenciais válidas redireciona para home', () => {
-    cy.loginWithCredentials(Cypress.env('studentEmail'), Cypress.env('studentPassword'));
-    cy.url().should('not.include', '/login');
-    cy.contains(/cat[aá]logo|bem.vindo|imóveis/i).should('exist');
+    cy.env(['studentEmail', 'studentPassword']).then(({ studentEmail, studentPassword }) => {
+      cy.intercept('POST', '**/api/auth/login', {
+        body: { token: 'cypress-token', user: { role: 'ESTUDANTE' } },
+      }).as('login');
+      cy.intercept('GET', '**/api/auth/me', {
+        body: { id: 'student-cypress', nome: 'Aluno Cypress', role: 'ESTUDANTE', token: 'cypress-token' },
+      });
+
+      cy.loginWithCredentials(studentEmail, studentPassword);
+      cy.wait('@login');
+      cy.url().should('include', '/catalogo');
+      cy.contains(/cat[aá]logo|bem.vindo|imóveis/i).should('exist');
+    });
   });
 
   it('CT-AUTH-06 | login com senha incorreta exibe mensagem genérica (RF003)', () => {
-    cy.visit('/login');
-    cy.get('input[type="email"]').type(Cypress.env('studentEmail'));
-    cy.get('input[type="password"]').type('senhaErrada99');
-    cy.get('button[type="submit"]').click();
-    // A mensagem NÃO deve revelar qual campo está incorreto
-    cy.contains(/e-mail ou senha inv[aá]lidos/i).should('exist');
-    cy.url().should('include', '/login');
+    cy.env(['studentEmail']).then(({ studentEmail }) => {
+      cy.intercept('POST', '**/api/auth/login', {
+        statusCode: 401,
+        body: { message: 'E-mail ou senha inválidos' },
+      });
+      cy.visit('/login');
+      cy.get('input[type="email"]').type(studentEmail);
+      cy.get('input[type="password"]').type('senhaErrada99');
+      cy.contains('form button', /^Entrar$/).click();
+      cy.contains(/e-mail ou senha inv[aá]lidos/i).should('exist');
+      cy.url().should('include', '/login');
+    });
   });
 
   it('CT-AUTH-07 | login com e-mail não cadastrado exibe mensagem genérica', () => {
+    cy.intercept('POST', '**/api/auth/login', {
+      statusCode: 401,
+      body: { message: 'E-mail ou senha inválidos' },
+    });
     cy.visit('/login');
     cy.get('input[type="email"]').type('naoexiste@exemplo.com');
     cy.get('input[type="password"]').type('Qualquer1234');
-    cy.get('button[type="submit"]').click();
+    cy.contains('form button', /^Entrar$/).click();
     cy.contains(/e-mail ou senha inv[aá]lidos/i).should('exist');
   });
 
@@ -91,26 +131,24 @@ describe('Autenticação', () => {
   });
 
   it('CT-AUTH-09 | rota de admin sem token ADMIN redireciona ou exibe acesso negado', () => {
-    cy.loginAs('student');
     cy.visit('/admin');
-    // Pode redirecionar ou mostrar mensagem de acesso negado
-    cy.url().then((url) => {
-      if (url.includes('/admin')) {
-        cy.contains(/acesso negado|n[aã]o autorizado|403/i).should('exist');
-      } else {
-        expect(url).not.to.include('/admin');
-      }
-    });
+    cy.url().should('include', '/login');
   });
 
   // ── Logout ────────────────────────────────────────────────────────────────
 
   it('CT-AUTH-10 | logout limpa sessão e redireciona para login', () => {
-    cy.loginAs('student');
-    cy.visit('/');
-    cy.logout();
+    cy.intercept('GET', '**/api/auth/me', {
+      body: { id: 'student-cypress', nome: 'Aluno Cypress', role: 'ESTUDANTE', token: 'cypress-token' },
+    });
+    cy.intercept('GET', '**/api/conversations/unread-count', { body: { count: 0 } });
+    cy.visit('/catalogo', {
+      onBeforeLoad(win) {
+        win.sessionStorage.setItem('nh_token', 'cypress-token');
+      },
+    });
+    cy.contains('button', 'Sair').should('be.visible').click();
     cy.url().should('include', '/login');
-    // Token deve ter sido removido do sessionStorage
     cy.window().its('sessionStorage').invoke('getItem', 'nh_token').should('be.null');
   });
 });

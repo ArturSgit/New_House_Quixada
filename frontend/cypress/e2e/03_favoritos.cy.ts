@@ -40,7 +40,11 @@ describe('Favoritos (RF013)', () => {
     cy.visit('/favoritos');
     cy.get('button[aria-label="Favoritar"]').first().click();
     cy.wait('@removeFav').its('response.statusCode').should('eq', 200);
-    cy.get('div.card.p-0.overflow-hidden').should('have.length', 0);
+    cy.get('body').should(($body) => {
+      const noCards = $body.find('div.card.p-0.overflow-hidden').length === 0;
+      const emptyState = /nenhum favorito|lista vazia/i.test($body.text());
+      expect(noCards || emptyState).to.be.true;
+    });
   });
 
   it('CT-FAV-04 | página de favoritos sem login redireciona para /login', () => {

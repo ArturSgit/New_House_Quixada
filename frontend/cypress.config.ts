@@ -9,7 +9,7 @@ export default defineConfig({
     screenshotOnRunFailure: true,
     defaultCommandTimeout: 8000,
     env: {
-      apiUrl: 'http://localhost:3002/api',
+      apiUrl: 'http://localhost:3001/api',
       // Credenciais de teste — nunca use dados reais aqui
       studentEmail: 'estudante.teste@ufc.br',
       studentPassword: 'Teste1234',

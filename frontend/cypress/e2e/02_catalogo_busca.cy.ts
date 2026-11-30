@@ -44,8 +44,9 @@ describe('Catálogo e Busca', () => {
     cy.wait('@getRooms').its('request.url').should('include', 'campus=UFC');
     cy.get('[data-testid="property-card"]').should('have.length.greaterThan', 0);
     // Ao menos um card deve mostrar distância (km ou m)
-    cy.get('[data-testid="property-card-distance"]').first().should('contain.text', 'km')
-      .or('contain.text', ' m ');
+    cy.get('[data-testid="property-card-distance"]').first().should(($distance) => {
+      expect($distance.text()).to.match(/km| m /);
+    });
   });
 
   it('CT-CAT-04 | filtro por raio de 1 km com campus UECE limita resultados', () => {
