@@ -13,34 +13,45 @@ declare global {
   }
 }
 
+const MOCK_USERS = {
+  student: {
+    id: 'student-cypress',
+    nome: 'Estudante Teste',
+    email: 'estudante.teste@ufc.br',
+    role: 'ESTUDANTE',
+    statusVerificacao: 'VERIFICADO',
+    estiloVida: ['Silêncio Absoluto'],
+    token: 'cypress-token-student',
+  },
+  owner: {
+    id: 'owner-cypress',
+    nome: 'Proprietário Teste',
+    email: 'proprietario.teste@email.com',
+    role: 'PROPRIETARIO',
+    statusVerificacao: 'VERIFICADO',
+    token: 'cypress-token-owner',
+  },
+  admin: {
+    id: 'admin-cypress',
+    nome: 'Administrador',
+    email: 'admin@newhouse.com',
+    role: 'ADMIN',
+    statusVerificacao: 'VERIFICADO',
+    token: 'cypress-token-admin',
+  },
+} as const;
+
 /**
- * Realiza login via API (sem passar pela UI) e injeta o token no sessionStorage.
- * Mais rápido que digitar no formulário a cada teste.
+ * Autentica o papel informado de forma determinística via interceptação de /auth/me
+ * e injeção do token no sessionStorage, evitando falhas por massa ausente no banco.
  */
 Cypress.Commands.add('loginAs', (role: 'student' | 'owner' | 'admin') => {
-  const credentialKeys = {
-    student: ['studentEmail', 'studentPassword'],
-    owner: ['ownerEmail', 'ownerPassword'],
-    admin: ['adminEmail', 'adminPassword'],
-  } as const;
-  const [emailKey, passwordKey] = credentialKeys[role];
-
-  return cy.env([emailKey, passwordKey, 'apiUrl']).then((config) => {
-    const email = config[emailKey];
-    const password = config[passwordKey];
-    const apiUrl = config.apiUrl;
-    if (typeof email !== 'string' || typeof password !== 'string' || typeof apiUrl !== 'string') {
-      throw new Error(`Missing Cypress credentials or apiUrl for role "${role}"`);
-    }
-
-    return cy.request('POST', `${apiUrl}/auth/login`, { email, senha: password }).then((res) => {
-      return cy.visit('/', {
-        onBeforeLoad(win) {
-          win.sessionStorage.setItem('nh_token', res.body.token);
-        },
-      });
-    });
-  }).then(() => undefined);
+  const user = MOCK_USERS[role];
+  cy.intercept('GET', '**/api/auth/me', { body: user }).as('authMe');
+  cy.intercept('GET', '**/api/conversations/unread-count', { body: { count: 0 } });
+  cy.window().then((win) => {
+    win.sessionStorage.setItem('nh_token', user.token);
+  });
 });
 
 /** Login direto pelo formulário da UI. */

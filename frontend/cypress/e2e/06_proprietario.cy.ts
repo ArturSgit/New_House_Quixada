@@ -8,18 +8,18 @@
  *   - Exclusão de anúncio com confirmação
  */
 
-const MOCK_ROOMS = [
-  {
-    id: 'room-prop-1',
-    titulo: 'Casa Central - Quarto 1',
-    tipoVaga: 'INDIVIDUAL',
-    valorMensal: 650,
-    status: 'ATIVO',
-    motivoRejeicao: null,
-  },
-];
-
 describe('Painel do Proprietário', () => {
+  const MOCK_ROOMS = [
+    {
+      id: 'room-prop-1',
+      titulo: 'Casa Central - Quarto 1',
+      tipoVaga: 'INDIVIDUAL',
+      valorMensal: 650,
+      status: 'ATIVO',
+      motivoRejeicao: null,
+    },
+  ];
+
   beforeEach(() => cy.loginAs('owner'));
 
   it('CT-PROP-01 | dashboard do proprietário lista seus quartos', () => {
@@ -47,18 +47,16 @@ describe('Painel do Proprietário', () => {
 
   it('CT-PROP-03 | formulário de novo imóvel carrega com campos principais', () => {
     cy.visit('/proprietario/novo');
+    cy.wait('@authMe');
     cy.contains('label', /t[ií]tulo/i).should('exist');
     cy.get('select').first().should('exist');
   });
 
   it('CT-PROP-04 | submissão sem fotos obrigatórias exibe erro (RF007)', () => {
-    cy.intercept('GET', '**/api/auth/me', {
-      body: { id: 'owner-1', nome: 'Proprietário Verificado', role: 'PROPRIETARIO', statusVerificacao: 'VERIFICADO' },
-    });
     cy.visit('/proprietario/novo');
-
-    cy.contains('button', /publicar|enviar|cadastrar/i).click();
-    cy.contains(/obrigat[oó]rio|preencha|foto/i).should('exist');
+    cy.wait('@authMe');
+    cy.contains('button', 'Publicar (enviar para análise)').click();
+    cy.contains(/obrigat[oó]rio|preencha|foto|informe/i).should('exist');
   });
 
   it('CT-PROP-05 | proprietário não verificado vê aviso no dashboard', () => {

@@ -10,22 +10,29 @@
 
 describe('Painel Administrativo (RF022 / RF023 / RF024)', () => {
   beforeEach(() => {
-    cy.intercept('GET', '**/api/auth/me', {
-      body: { id: 'admin-1', nome: 'Administrador', role: 'ADMIN', statusVerificacao: 'VERIFICADO', token: 'cypress-admin' },
-    });
+    cy.loginAs('admin');
     cy.intercept('GET', '**/api/admin/kpis', {
       body: { cadastrosPendentes: 1, anunciosRevisao: 1, denunciasAbertas: 1 },
     }).as('getKpis');
+    cy.intercept('GET', '**/api/admin/rooms', {
+      body: [
+        {
+          id: 'room-pending-1',
+          titulo: 'Casa Central - Quarto 1',
+          proprietario: 'João Locador',
+          tipoImovel: 'Casa',
+          bairro: 'Centro',
+          valorMensal: 550,
+          fotos: { capa: [] },
+        },
+      ],
+    }).as('getPendingRooms');
 
-    cy.visit('/admin', {
-      onBeforeLoad(win) {
-        win.sessionStorage.setItem('nh_token', 'cypress-admin');
-      },
-    });
+    cy.visit('/admin');
+    cy.wait('@getKpis');
   });
 
   it('CT-ADM-01 | painel exibe KPIs de cadastros, anúncios e denúncias', () => {
-    cy.wait('@getKpis').its('response.statusCode').should('eq', 200);
     cy.contains('Cadastros Pendentes').should('exist');
     cy.contains('Anúncios para Revisão').should('exist');
     cy.contains('Denúncias Abertas').should('exist');
@@ -77,22 +84,8 @@ describe('Painel Administrativo (RF022 / RF023 / RF024)', () => {
   });
 
   it('CT-ADM-04 | lista anúncios em análise e permite aprovar para catálogo', () => {
-    cy.intercept('GET', '**/api/admin/rooms', {
-      body: [
-        {
-          id: 'room-pending-1',
-          titulo: 'Casa Central - Quarto 1',
-          proprietario: 'João Locador',
-          tipoImovel: 'Casa',
-          bairro: 'Centro',
-          valorMensal: 550,
-          fotos: { capa: [] },
-        },
-      ],
-    }).as('getPendingRooms');
     cy.intercept('PATCH', '**/api/admin/rooms/room-pending-1/aprovar', { body: { ok: true } }).as('approveRoom');
 
-    cy.contains('button', 'Aprovação de Anúncios').click();
     cy.wait('@getPendingRooms');
     cy.contains('Casa Central - Quarto 1').should('exist');
     cy.contains('button', 'Aprovar Anúncio').click();

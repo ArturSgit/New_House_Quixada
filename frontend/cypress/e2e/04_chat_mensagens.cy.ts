@@ -9,49 +9,75 @@
  *   - Visão do proprietário na central de mensagens
  */
 
-const MOCK_CONVS = [
-  {
-    id: 'conv-1',
-    roomId: 'room-1',
-    imovel: 'República UFC - Quarto 1',
-    valor: 600,
-    outro: 'Proprietário Teste',
-    outroFotoPerfil: null,
-    agendamento: null,
-    ultima: 'Olá, o quarto ainda está disponível?',
-    em: new Date().toISOString(),
-    naoLidas: 1,
-  },
-];
-
-const MOCK_MSGS = [
-  {
-    id: 'msg-1',
-    conversationId: 'conv-1',
-    senderId: 'other-user',
-    texto: 'Olá, o quarto ainda está disponível?',
-    lido: false,
-    createdAt: new Date().toISOString(),
-  },
-];
-
 describe('Chat e Mensagens (RF014)', () => {
+  const ROOM_ID = '11111111-1111-1111-1111-111111111111';
+
+  const MOCK_DETAIL = {
+    id: ROOM_ID,
+    titulo: 'República UFC',
+    nome: 'Quarto 1',
+    tipoImovel: 'Casa',
+    tipoVaga: 'INDIVIDUAL',
+    valorMensal: 600,
+    status: 'ATIVO',
+    bairro: 'Centro',
+    endereco: 'Rua das Flores',
+    numero: '10',
+    cep: '63900-000',
+    latitude: -4.9701,
+    longitude: -39.0154,
+    contasInclusas: ['Água'],
+    tags: [],
+    regras: [],
+    especificacoes: {},
+    fotos: {},
+    owner: { id: 'owner-1', nome: 'Proprietário Teste', verificado: true },
+    avaliacaoMedia: null,
+    avaliacoes: [],
+  };
+
+  const MOCK_CONVS = [
+    {
+      id: 'conv-1',
+      roomId: ROOM_ID,
+      imovel: 'República UFC - Quarto 1',
+      valor: 600,
+      outro: 'Proprietário Teste',
+      outroFotoPerfil: null,
+      agendamento: null,
+      ultima: 'Olá, o quarto ainda está disponível?',
+      em: new Date().toISOString(),
+      naoLidas: 1,
+    },
+  ];
+
+  const MOCK_MSGS = [
+    {
+      id: 'msg-1',
+      conversationId: 'conv-1',
+      senderId: 'other-user',
+      texto: 'Olá, o quarto ainda está disponível?',
+      lido: false,
+      createdAt: new Date().toISOString(),
+    },
+  ];
+
   beforeEach(() => {
     cy.loginAs('student');
   });
 
   it('CT-MSG-01 | estudante pode iniciar conversa com proprietário via detalhe do imóvel', () => {
-    cy.env(['apiUrl']).then(({ apiUrl }) => {
-      cy.request('GET', `${apiUrl}/rooms`).then((res) => {
-        const activeRoom = res.body.find((r: any) => r.status === 'ATIVO');
-        if (!activeRoom) return;
-        cy.intercept('POST', '**/api/conversations').as('startConv');
-        cy.visit(`/imoveis/${activeRoom.id}`);
-        cy.contains('button', 'Conversar com Proprietário').click();
-        cy.wait('@startConv').its('response.statusCode').should('be.oneOf', [200, 201]);
-        cy.url().should('include', '/mensagens');
-      });
-    });
+    cy.intercept('GET', `**/api/rooms/${ROOM_ID}`, { body: MOCK_DETAIL }).as('getRoom');
+    cy.intercept('POST', '**/api/conversations', { statusCode: 201, body: { id: 'conv-1' } }).as('startConv');
+    cy.intercept('GET', '**/api/conversations', { body: MOCK_CONVS });
+    cy.intercept('GET', '**/api/conversations/conv-1/messages', { body: MOCK_MSGS });
+
+    cy.visit(`/imoveis/${ROOM_ID}`);
+    cy.wait('@authMe');
+    cy.wait('@getRoom');
+    cy.contains('button', 'Conversar com Proprietário').click();
+    cy.wait('@startConv').its('response.statusCode').should('be.oneOf', [200, 201]);
+    cy.url().should('include', '/mensagens');
   });
 
   it('CT-MSG-02 | lista de conversas exibe nome do imóvel e última mensagem', () => {
@@ -101,6 +127,7 @@ describe('Chat e Mensagens (RF014)', () => {
   });
 
   it('CT-MSG-06 | indicador de mensagens não lidas aparece na navbar quando count > 0', () => {
+    cy.intercept('GET', '**/api/rooms*', { body: [] });
     cy.intercept('GET', '**/api/conversations/unread-count', { body: { count: 2 } }).as('unread');
     cy.visit('/catalogo');
     cy.wait('@unread').its('response.statusCode').should('eq', 200);

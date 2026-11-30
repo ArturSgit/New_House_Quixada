@@ -12,22 +12,59 @@
 
 describe('Catálogo e Busca', () => {
   const CARD = 'div.card.p-0.overflow-hidden';
+
+  const MOCK_ROOMS = [
+    {
+      id: '11111111-1111-1111-1111-111111111111',
+      titulo: 'Kitnet Próxima à UFC',
+      nome: 'Quarto Individual 1',
+      tipoImovel: 'Kitnet',
+      tipoVaga: 'INDIVIDUAL',
+      valorMensal: 550,
+      status: 'ATIVO',
+      bairro: 'Centro',
+      contasInclusas: ['Água', 'Internet'],
+      tags: ['Casa Silenciosa'],
+      especificacoes: { quantidadeQuartos: 1, banheiros: 1 },
+      foto: null,
+      distanciaM: 850,
+      distanciasM: { UECE: 1200, UFC: 850, RODOVIARIA: 900 },
+      verificado: true,
+      compat: null,
+      avaliacaoMedia: 4.8,
+      totalAvaliacoes: 2,
+    },
+  ];
+
+  const MOCK_DETAIL = {
+    ...MOCK_ROOMS[0],
+    descricao: 'Kitnet mobiliada próxima ao campus.',
+    endereco: 'Rua das Flores',
+    numero: '120',
+    cep: '63900-000',
+    latitude: -4.9701,
+    longitude: -39.0154,
+    regras: ['Silêncio após 22h'],
+    fotos: { capa: ['data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='] },
+    owner: { id: 'owner-1', nome: 'Proprietário Teste', verificado: true },
+    avaliacoes: [{ nota: 5, comentario: 'Excelente ambiente!', em: '2026-05-01T00:00:00.000Z' }],
+  };
+
   beforeEach(() => {
+    cy.intercept('GET', '**/api/rooms*', { body: MOCK_ROOMS }).as('getRooms');
+    cy.intercept('GET', '**/api/rooms/*', { body: MOCK_DETAIL }).as('getRoomDetail');
     cy.visit('/catalogo');
+    cy.wait('@getRooms');
   });
 
   it('CT-CAT-01 | catálogo carrega e exibe ao menos um card de imóvel', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
-    cy.wait('@getRooms').its('response.statusCode').should('eq', 200);
     cy.get(CARD).should('have.length.greaterThan', 0);
   });
 
   it('CT-CAT-02 | filtro por preço máximo exibe apenas imóveis dentro do valor', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
     const limite = 700;
-
     cy.contains('label', 'Filtrar por valor máximo').find('input[type="checkbox"]').check({ force: true });
-    cy.get('#max-preco').then(($el) => {
+    cy.get('#max-preco').should('not.be.disabled').then(($el) => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
       setter?.call($el[0], String(limite));
       $el[0].dispatchEvent(new Event('input', { bubbles: true }));
@@ -43,7 +80,6 @@ describe('Catálogo e Busca', () => {
   });
 
   it('CT-CAT-03 | filtro por campus UFC retorna imóveis com distância informada', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
     cy.get('#campus').select('UFC');
     cy.contains('button', 'Filtrar anúncios').click();
 
@@ -53,7 +89,6 @@ describe('Catálogo e Busca', () => {
   });
 
   it('CT-CAT-04 | filtro por faixa de distância Até 1 km com campus UECE envia parâmetro', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
     cy.get('#campus').select('UECE');
     cy.contains('button', 'Até 1 km').click();
     cy.contains('button', 'Filtrar anúncios').click();
@@ -65,7 +100,6 @@ describe('Catálogo e Busca', () => {
   });
 
   it('CT-CAT-05 | filtro "Todos inclusos" marca contaInclusa=TODOS na requisição', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
     cy.contains('button', 'Todos inclusos').click();
     cy.contains('button', 'Filtrar anúncios').click();
 
@@ -73,7 +107,6 @@ describe('Catálogo e Busca', () => {
   });
 
   it('CT-CAT-06 | filtro por tag "Casa Silenciosa" envia tags na requisição', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
     cy.contains('span.chip', 'Casa Silenciosa').click();
     cy.contains('button', 'Filtrar anúncios').click();
 
@@ -81,21 +114,18 @@ describe('Catálogo e Busca', () => {
   });
 
   it('CT-CAT-07 | busca sem resultados exibe mensagem de lista vazia', () => {
-    cy.intercept('GET', '**/api/rooms**', { body: [] }).as('emptyRooms');
+    cy.intercept('GET', '**/api/rooms*', { body: [] }).as('emptyRooms');
     cy.contains('button', 'Filtrar anúncios').click();
     cy.wait('@emptyRooms');
     cy.contains(/nenhum an[uú]ncio ativo corresponde/i).should('exist');
   });
 
   it('CT-CAT-08 | clicar em um card abre a página de detalhe do imóvel', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
-    cy.wait('@getRooms');
     cy.get(`${CARD} a`).first().click();
     cy.url().should('match', /\/imoveis\/[a-f0-9-]{36}/);
   });
 
   it('CT-CAT-09 | página de detalhe exibe fotos, endereço e mapa Leaflet', () => {
-    cy.intercept('GET', '**/api/rooms/**').as('getRoomDetail');
     cy.get(`${CARD} a`).first().click();
     cy.wait('@getRoomDetail').its('response.statusCode').should('eq', 200);
     cy.get('img').should('have.length.greaterThan', 0);
@@ -104,9 +134,9 @@ describe('Catálogo e Busca', () => {
   });
 
   it('CT-CAT-10 | página de detalhe exibe seção de avaliações', () => {
-    cy.intercept('GET', '**/api/rooms/**').as('getRoomDetail');
     cy.get(`${CARD} a`).first().click();
     cy.wait('@getRoomDetail');
     cy.contains(/avalia[cç][oõ]es/i).should('exist');
+    cy.contains('Excelente ambiente!').should('exist');
   });
 });

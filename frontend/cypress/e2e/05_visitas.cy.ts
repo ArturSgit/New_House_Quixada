@@ -9,14 +9,43 @@
  */
 
 describe('Visitas (RF015)', () => {
-  const CARD = 'div.card.p-0.overflow-hidden';
+  const ROOM_ID = '11111111-1111-1111-1111-111111111111';
+
+  const MOCK_DETAIL = {
+    id: ROOM_ID,
+    titulo: 'Kitnet Centro',
+    nome: 'Quarto 1',
+    tipoImovel: 'Kitnet',
+    tipoVaga: 'INDIVIDUAL',
+    valorMensal: 550,
+    status: 'ATIVO',
+    bairro: 'Centro',
+    endereco: 'Rua das Flores',
+    numero: '10',
+    cep: '63900-000',
+    latitude: -4.9701,
+    longitude: -39.0154,
+    contasInclusas: ['Água'],
+    tags: [],
+    regras: [],
+    especificacoes: {},
+    fotos: {},
+    owner: { id: 'owner-1', nome: 'Proprietário Teste', verificado: true },
+    avaliacaoMedia: null,
+    avaliacoes: [],
+  };
+
   context('Como Estudante', () => {
-    beforeEach(() => cy.loginAs('student'));
+    beforeEach(() => {
+      cy.loginAs('student');
+      cy.intercept('GET', `**/api/rooms/${ROOM_ID}`, { body: MOCK_DETAIL }).as('getRoom');
+    });
 
     it('CT-VIS-01 | solicitar visita presencial cria registro com status PENDENTE', () => {
       cy.intercept('POST', '**/api/visits', { statusCode: 201, body: { id: 'v1', status: 'PENDENTE' } }).as('createVisit');
-      cy.visit('/catalogo');
-      cy.get(`${CARD} a`).first().click();
+      cy.visit(`/imoveis/${ROOM_ID}`);
+      cy.wait('@authMe');
+      cy.wait('@getRoom');
 
       cy.contains('button', 'Agendar Visita').click();
       cy.contains('button.chip', 'Visita Presencial').click();
@@ -30,8 +59,9 @@ describe('Visitas (RF015)', () => {
 
     it('CT-VIS-02 | solicitar visita por vídeo envia tipo VIDEO', () => {
       cy.intercept('POST', '**/api/visits', { statusCode: 201, body: { id: 'v2', status: 'PENDENTE' } }).as('createVisit');
-      cy.visit('/catalogo');
-      cy.get(`${CARD} a`).first().click();
+      cy.visit(`/imoveis/${ROOM_ID}`);
+      cy.wait('@authMe');
+      cy.wait('@getRoom');
 
       cy.contains('button', 'Agendar Visita').click();
       cy.contains('button.chip', 'Videochamada').click();
@@ -43,8 +73,9 @@ describe('Visitas (RF015)', () => {
     });
 
     it('CT-VIS-03 | botão de envio permanece desabilitado sem data e horário', () => {
-      cy.visit('/catalogo');
-      cy.get(`${CARD} a`).first().click();
+      cy.visit(`/imoveis/${ROOM_ID}`);
+      cy.wait('@authMe');
+      cy.wait('@getRoom');
       cy.contains('button', 'Agendar Visita').click();
       cy.contains('button', 'Enviar Solicitação de Visita').should('be.disabled');
     });
@@ -54,7 +85,7 @@ describe('Visitas (RF015)', () => {
         body: [
           {
             id: 'v1',
-            roomId: 'r1',
+            roomId: ROOM_ID,
             titulo: 'Kitnet Centro - Quarto 1',
             proprietario: 'Proprietário Teste',
             tipo: 'PRESENCIAL',
@@ -77,7 +108,7 @@ describe('Visitas (RF015)', () => {
 
     const PENDING_VISIT = {
       id: 'v-pending',
-      roomId: 'r1',
+      roomId: ROOM_ID,
       titulo: 'Kitnet Centro - Quarto 1',
       estudante: 'Estudante Teste',
       tipo: 'PRESENCIAL',

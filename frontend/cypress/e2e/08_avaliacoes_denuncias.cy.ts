@@ -8,15 +8,41 @@
  */
 
 describe('Avaliações e Denúncias (RF019 / RF020 / RF021)', () => {
-  const CARD = 'div.card.p-0.overflow-hidden';
+  const ROOM_ID = '11111111-1111-1111-1111-111111111111';
+
+  const MOCK_DETAIL = {
+    id: ROOM_ID,
+    titulo: 'Kitnet Centro',
+    nome: 'Quarto 1',
+    tipoImovel: 'Kitnet',
+    tipoVaga: 'INDIVIDUAL',
+    valorMensal: 550,
+    status: 'ATIVO',
+    bairro: 'Centro',
+    endereco: 'Rua das Flores',
+    numero: '10',
+    cep: '63900-000',
+    latitude: -4.9701,
+    longitude: -39.0154,
+    contasInclusas: ['Água'],
+    tags: [],
+    regras: [],
+    especificacoes: {},
+    fotos: {},
+    owner: { id: 'owner-1', nome: 'Proprietário Teste', verificado: true },
+    avaliacaoMedia: null,
+    avaliacoes: [],
+  };
+
   it('CT-REV-01 | usuário pode denunciar um anúncio pelo detalhe do imóvel (RF021)', () => {
     cy.loginAs('student');
-    cy.intercept('GET', '**/api/rooms').as('getRooms');
+    cy.intercept('GET', `**/api/rooms/${ROOM_ID}`, { body: MOCK_DETAIL }).as('getRoom');
+    cy.intercept('GET', '**/api/rooms*', { body: [] });
     cy.intercept('POST', '**/api/reports', { statusCode: 201, body: { ok: true } }).as('sendReport');
 
-    cy.visit('/catalogo');
-    cy.wait('@getRooms');
-    cy.get(`${CARD} a`).first().click();
+    cy.visit(`/imoveis/${ROOM_ID}`);
+    cy.wait('@authMe');
+    cy.wait('@getRoom');
 
     cy.contains('button', 'Reportar Anúncio').click();
     cy.get('textarea').first().type('As fotos não correspondem ao imóvel real.');

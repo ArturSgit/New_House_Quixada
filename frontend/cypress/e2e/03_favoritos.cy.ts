@@ -10,41 +10,65 @@
 
 describe('Favoritos (RF013)', () => {
   const CARD = 'div.card.p-0.overflow-hidden';
+
+  const MOCK_ROOM = {
+    id: '11111111-1111-1111-1111-111111111111',
+    titulo: 'Kitnet Centro',
+    nome: 'Quarto 1',
+    tipoImovel: 'Kitnet',
+    tipoVaga: 'INDIVIDUAL',
+    valorMensal: 550,
+    status: 'ATIVO',
+    bairro: 'Centro',
+    contasInclusas: ['Água'],
+    tags: ['Casa Silenciosa'],
+    foto: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+    verificado: true,
+    avaliacaoMedia: null,
+    totalAvaliacoes: 0,
+  };
+
   beforeEach(() => {
     cy.loginAs('student');
-    cy.visit('/catalogo');
+    cy.intercept('GET', '**/api/rooms*', { body: [MOCK_ROOM] }).as('getRooms');
+    cy.intercept('GET', '**/api/favorites/ids', { body: [] }).as('getFavIds');
   });
 
   it('CT-FAV-01 | favoritar um imóvel adiciona à lista de favoritos', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
-    cy.intercept('POST', '**/api/favorites/**').as('addFav');
-    cy.wait('@getRooms');
+    cy.intercept('POST', '**/api/favorites/*', { statusCode: 201, body: { ok: true } }).as('addFav');
+    cy.intercept('GET', '**/api/favorites', { body: [MOCK_ROOM] }).as('getFavs');
 
-    cy.get('button[aria-label="Favoritar"]').first().then(($btn) => {
-      if ($btn.text().trim() === '♡') {
-        cy.wrap($btn).click();
-        cy.wait('@addFav').its('response.statusCode').should('eq', 201);
-      }
-    });
+    cy.visit('/catalogo');
+    cy.wait('@getRooms');
+    cy.get('button[aria-label="Favoritar"]').first().click();
+    cy.wait('@addFav').its('response.statusCode').should('eq', 201);
 
     cy.visit('/favoritos');
+    cy.wait('@getFavs');
     cy.get(CARD).should('have.length.greaterThan', 0);
   });
 
   it('CT-FAV-02 | ícone de favorito fica destacado após favoritar', () => {
-    cy.intercept('GET', '**/api/rooms**').as('getRooms');
-    cy.wait('@getRooms');
+    cy.intercept('POST', '**/api/favorites/*', { statusCode: 201, body: { ok: true } }).as('addFav');
 
+    cy.visit('/catalogo');
+    cy.wait('@getRooms');
     cy.get('button[aria-label="Favoritar"]').first().as('btnFav');
-    cy.get('@btnFav').then(($btn) => {
-      if ($btn.text().trim() === '♡') cy.wrap($btn).click();
-    });
+    cy.get('@btnFav').click();
+    cy.wait('@addFav');
     cy.get('@btnFav').should('contain.text', '♥');
   });
 
   it('CT-FAV-03 | remover imóvel dos favoritos o tira da lista', () => {
-    cy.intercept('DELETE', '**/api/favorites/**').as('removeFav');
+    let favList = [MOCK_ROOM];
+    cy.intercept('GET', '**/api/favorites', (req) => req.reply({ body: favList })).as('getFavs');
+    cy.intercept('DELETE', '**/api/favorites/*', (req) => {
+      favList = [];
+      req.reply({ statusCode: 200, body: { ok: true } });
+    }).as('removeFav');
+
     cy.visit('/favoritos');
+    cy.wait('@getFavs');
     cy.get('button[aria-label="Favoritar"]').first().click();
     cy.wait('@removeFav').its('response.statusCode').should('eq', 200);
     cy.get('body').should(($body) => {
@@ -61,15 +85,13 @@ describe('Favoritos (RF013)', () => {
   });
 
   it('CT-FAV-05 | favoritos exibem foto, título e valor do imóvel', () => {
+    cy.intercept('GET', '**/api/favorites', { body: [MOCK_ROOM] }).as('getFavs');
     cy.visit('/favoritos');
-    cy.get('body').then(($body) => {
-      if ($body.find(CARD).length > 0) {
-        cy.get(CARD).first().within(() => {
-          cy.get('img').should('exist');
-          cy.get('a').should('not.be.empty');
-          cy.get('.text-lg.font-bold').should('contain.text', 'R$');
-        });
-      }
+    cy.wait('@getFavs');
+    cy.get(CARD).first().within(() => {
+      cy.get('img').should('exist');
+      cy.get('a').should('not.be.empty');
+      cy.get('.text-lg.font-bold').should('contain.text', 'R$');
     });
   });
 });
