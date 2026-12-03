@@ -1032,7 +1032,8 @@ O sistema publicado em produção (`http://18.119.248.184:3000`) foi validado na
 
 **Principais resultados:** **100%** consideraram a página do imóvel clara e o sistema **muito melhor** que grupos de WhatsApp/redes sociais; **93,3%** afirmaram sentir muita segurança contra golpes e **93,3%** recomendariam a plataforma com certeza.
 
-> 📄 Relatório completo com todas as perguntas e percentuais: [RELATORIO_VALIDACAO.md](docs/RELATORIO_VALIDACAO.md).
+> 📄 Relatório completo com todas as perguntas e percentuais: [RELATORIO_VALIDACAO.md](docs/RELATORIO_VALIDACAO.md)  
+> 📝 Formulário utilizado na validação: [Google Forms — NewHouse Quixadá](https://docs.google.com/forms/d/e/1FAIpQLSctvwBxy55Fd8HlOeB_-cxeAydzUF2WyO_O6asV36CeLrvQ9w/viewform?usp=dialog)
 
 ---
 

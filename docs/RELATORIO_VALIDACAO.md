@@ -24,6 +24,8 @@ A validação contou com **15 respondentes** distribuídos entre todas as instit
 
 ## 2. Questionário Utilizado na Validação
 
+> 🔗 **Formulário aplicado (Google Forms):** [Acessar Formulário de Validação](https://docs.google.com/forms/d/e/1FAIpQLSctvwBxy55Fd8HlOeB_-cxeAydzUF2WyO_O6asV36CeLrvQ9w/viewform?usp=dialog)
+
 Foram aplicadas **11 perguntas objetivas de única escolha** via formulário eletrônico após o uso da plataforma publicada:
 
 1. **Qual perfil você utilizou durante o teste?**
