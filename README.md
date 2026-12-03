@@ -7,12 +7,29 @@ Plataforma intermediadora entre **estudantes universitários** e **proprietário
 Anúncios auditados · Chat em tempo real · Avaliações bidirecionais · Filtro geoespacial por campus
 
 [![Protótipo Figma](https://img.shields.io/badge/Prot%C3%B3tipo-Figma-F24E1E?logo=figma&logoColor=white)](https://www.figma.com/proto/D0fww0SYNSSFIvKk0i2imK/Untitled?node-id=2-13&p=f&viewport=641%2C474%2C0.78&t=MZHpvUrAxd8alKlZ-0&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1)
+[![Aplicação no Ar](https://img.shields.io/badge/🌐_Aplicação_no_Ar-AWS_EC2-FF9900?style=flat&logo=amazonaws&logoColor=white)](http://18.119.248.184:3000)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js%2014-black?logo=nextdotjs)](https://nextjs.org/)
 [![NestJS](https://img.shields.io/badge/Backend-NestJS%2010-E0234E?logo=nestjs)](https://nestjs.com/)
 [![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL%20%2B%20PostGIS-4169E1?logo=postgresql)](https://postgis.net/)
 [![Docker](https://img.shields.io/badge/Deploy-Docker%20Compose-2496ED?logo=docker)](https://docs.docker.com/compose/)
 
 </div>
+
+---
+
+> ### 🌐 Aplicação Online (No Ar — AWS EC2)
+>
+> O sistema **NewHouse Quixadá** já está hospedado e funcionando em produção na AWS EC2:
+> - **Acessar o Site (Frontend):** 👉 **http://18.119.248.184:3000**
+> - **API REST + WebSocket (Backend):** **http://18.119.248.184:3002/api**
+>
+> #### 🔑 Contas de Acesso para Testes
+>
+> | Papel | E-mail | Senha | O que testar |
+> |---|---|---|---|
+> | **Administrador** | `artur092@gmail.com` | `artur1234` | Painel `/admin`: validar cadastros, aprovar anúncios e moderar denúncias |
+> | **Estudante** | `alice092@gmail.com` | `artur1234` | Catálogo `/catalogo`, favoritos, chat em tempo real e agendamento de visitas |
+> | **Proprietário** | `proprietario092@gmail.com` | `artur1234` | Dashboard `/proprietario`, criar imóveis, responder visitas e avaliar inquilinos |
 
 ---
 
@@ -153,43 +170,47 @@ A plataforma adota **Arquitetura Modular em Camadas** orientada aos princípios 
 
 ```mermaid
 flowchart TB
-    subgraph Client["Camada de Apresentação — Frontend (Next.js 14 / React 18)"]
-        Pages["Páginas App Router (/catalogo, /imoveis/[id], /favoritos, /visitas, /mensagens, /avaliacoes, /proprietario, /admin)"]
-        Components["Componentes UI (Navbar, PropertyCard, LocationMap, LocationPicker, Modal)"]
-        ClientLib["Serviços & Hooks (api.ts, useUser.ts, locations.ts)"]
-        Pages --> Components
-        Pages --> ClientLib
-    end
+    User["🌐 Usuário / Navegador (http://18.119.248.184:3000)"]
 
-    Client -- "HTTPS / REST JSON (/api/*)" --> Common
-    Client -- "WebSocket (Socket.io)" --> MessagesMod
-
-    subgraph Backend["Camada de Negócio — Backend Modular (NestJS 10)"]
-        Common["Módulo Comum (AuthGuard JWT, @Roles RBAC, CORS)"]
-
-        subgraph CoreModules["Módulos de Domínio (AppModule)"]
-            AuthMod["AuthModule (/api/auth)"]
-            PropMod["PropertiesModule (/api/rooms, /api/properties)"]
-            FavMod["FavoritesModule (/api/favorites)"]
-            VisitMod["VisitsModule (/api/visits)"]
-            MessagesMod["MessagesModule (/api/conversations + ChatGateway)"]
-            StayMod["StaysModule (/api/stays, /api/reviews)"]
-            UploadMod["UploadsModule (/api/uploads, /files/*)"]
-            AdminMod["AdminModule (/api/admin, /api/reports)"]
+    subgraph VPS["AWS EC2 (Ubuntu · Docker Compose)"]
+        subgraph Client["Frontend Container (:3000) — Next.js 14 / React 18"]
+            Pages["Páginas App Router (/catalogo, /imoveis/[id], /favoritos, /visitas, /mensagens, /avaliacoes, /proprietario, /admin)"]
+            Components["Componentes UI (Navbar, PropertyCard, LocationMap, LocationPicker, Modal)"]
+            ClientLib["Serviços & Hooks (api.ts, useUser.ts, locations.ts)"]
+            Pages --> Components
+            Pages --> ClientLib
         end
 
-        Common -. "Protege rotas" .-> CoreModules
-        Entities["Entidades TypeORM (User, Property, Room, Favorite, Visit, Conversation, Message, Stay, Review, Report)"]
-        CoreModules --> Entities
+        subgraph Backend["Backend Container (:3002 -> :3001) — NestJS 10 Modular"]
+            Common["Módulo Comum (AuthGuard JWT, @Roles RBAC, CORS)"]
+
+            subgraph CoreModules["Módulos de Domínio (AppModule)"]
+                AuthMod["AuthModule (/api/auth)"]
+                PropMod["PropertiesModule (/api/rooms, /api/properties)"]
+                FavMod["FavoritesModule (/api/favorites)"]
+                VisitMod["VisitsModule (/api/visits)"]
+                MessagesMod["MessagesModule (/api/conversations + ChatGateway)"]
+                StayMod["StaysModule (/api/stays, /api/reviews)"]
+                UploadMod["UploadsModule (/api/uploads, /files/*)"]
+                AdminMod["AdminModule (/api/admin, /api/reports)"]
+            end
+
+            Common -. "Protege rotas" .-> CoreModules
+            Entities["Entidades TypeORM (User, Property, Room, Favorite, Visit, Conversation, Message, Stay, Review, Report)"]
+            CoreModules --> Entities
+        end
+
+        subgraph Data["Persistência, Cache e Volumes Docker"]
+            PG[("PostgreSQL 16 + PostGIS 3.4 (:5432)")]
+            Redis[("Redis 7 (:6380)")]
+            PublicFS["uploads/public (Fotos públicas)"]
+            PrivateFS["uploads/private (Documentos restritos)"]
+        end
     end
 
-    subgraph Data["Persistência, Cache e Storage"]
-        PG[("PostgreSQL 16 + PostGIS 3.4")]
-        Redis[("Redis 7")]
-        PublicFS["uploads/public (Fotos públicas)"]
-        PrivateFS["uploads/private (Documentos restritos)"]
-    end
-
+    User -- "HTTP :3000" --> Client
+    Client -- "REST JSON (:3002/api/*)" --> Common
+    Client -- "WebSocket (Socket.io)" --> MessagesMod
     Entities --> PG
     PropMod -. "Cache" .-> Redis
     UploadMod --> PublicFS
@@ -968,24 +989,35 @@ Para publicar com domínio e **HTTPS (TLS 1.3)**, configure um proxy reverso **N
 
 ### 🧪 Rodando os Testes Cypress Contra a Aplicação em Deploy
 
-Com a aplicação publicada na VPS (por IP ou domínio HTTPS), aponte o `baseUrl` e o `apiUrl` do Cypress para o endereço do servidor em deploy:
+Com a aplicação publicada na **AWS EC2 (`http://18.119.248.184:3000`)**, você pode executar toda a suíte **Cypress (8 specs · 55 casos)** diretamente da sua máquina apontando para o servidor no ar:
 
 ```bash
 cd frontend
 npm install
 
-# Apontando para VPS por IP e porta padrão do Docker Compose
+# 1. Executar todas as 8 specs no Chrome (modo terminal)
 npx cypress run --browser chrome \
-  --config baseUrl=http://SEU_IP_VPS:3000 \
-  --env apiUrl=http://SEU_IP_VPS:3002/api
+  --config baseUrl=http://18.119.248.184:3000 \
+  --env apiUrl=http://18.119.248.184:3002/api
 
-# Ou apontando para domínio com HTTPS (proxy reverso Nginx)
+# 2. Abrir a interface visual do Cypress apontando para o servidor no ar
+npx cypress open \
+  --config baseUrl=http://18.119.248.184:3000 \
+  --env apiUrl=http://18.119.248.184:3002/api
+
+# 3. Rodar apenas uma spec específica (ex.: catálogo)
 npx cypress run --browser chrome \
-  --config baseUrl=https://seudominio.com \
-  --env apiUrl=https://api.seudominio.com/api
+  --spec "cypress/e2e/02_catalogo_busca.cy.ts" \
+  --config baseUrl=http://18.119.248.184:3000 \
+  --env apiUrl=http://18.119.248.184:3002/api
+
+# 4. Passando as contas de teste do ambiente em produção
+npx cypress run --browser chrome \
+  --config baseUrl=http://18.119.248.184:3000 \
+  --env apiUrl=http://18.119.248.184:3002/api,studentEmail=alice092@gmail.com,studentPassword=artur1234,ownerEmail=proprietario092@gmail.com,ownerPassword=artur1234,adminEmail=artur092@gmail.com,adminPassword=artur1234
 ```
 
-> **Dica:** para validar apenas uma spec específica no ambiente de deploy (ex.: catálogo), acrescente `--spec "cypress/e2e/02_catalogo_busca.cy.ts"`.
+> 📄 Relatório detalhado dos testes contra a aplicação em deploy: [RELATORIO_TESTES_DEPLOY.md](docs/RELATORIO_TESTES_DEPLOY.md).
 
 ---
 

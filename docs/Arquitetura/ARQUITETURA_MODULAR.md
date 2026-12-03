@@ -18,44 +18,49 @@ O sistema é dividido em duas aplicações independentes orquestradas via **Dock
 
 ```mermaid
 flowchart TB
-    subgraph Client["Camada de Apresentação — Frontend (Next.js 14 / React 18)"]
-        Pages["Páginas App Router (/catalogo, /imoveis/[id], /favoritos, /visitas, /mensagens, /avaliacoes, /proprietario, /admin, /conta, /login, /cadastro)"]
-        Components["Componentes UI (Navbar, PropertyCard, LocationMap, LocationPicker, Modal)"]
-        ClientLib["Utilitários & Sessão (api.ts, useUser.ts, locations.ts, property-specifications.ts)"]
-        Pages --> Components
-        Pages --> ClientLib
-    end
+    User["🌐 Usuário / Navegador (http://18.119.248.184:3000)"]
 
-    Client -- "HTTPS / REST JSON (/api/*)" --> Gateway
-    Client -- "WebSocket (Socket.io)" --> MessagesMod
-
-    subgraph Backend["Camada de Negócio — Backend Modular (NestJS 10)"]
-        Common["Módulo Comum (AuthGuard JWT, @Roles RBAC, @CurrentUser, CORS Policy)"]
-
-        subgraph CoreModules["Módulos de Domínio (AppModule)"]
-            AuthMod["AuthModule (/api/auth)"]
-            PropMod["PropertiesModule (/api/rooms, /api/properties, /api/locations)"]
-            FavMod["FavoritesModule (/api/favorites)"]
-            VisitMod["VisitsModule (/api/visits)"]
-            MessagesMod["MessagesModule (/api/conversations + ChatGateway WS)"]
-            StayMod["StaysModule (/api/stays, /api/reviews, /api/students)"]
-            UploadMod["UploadsModule (/api/uploads, /files/*)"]
-            AdminMod["AdminModule (/api/admin, /api/reports)"]
+    subgraph VPS["Ambiente em Produção — AWS EC2 (Ubuntu · Docker Compose)"]
+        subgraph Client["Container Frontend (:3000) — Next.js 14 / React 18"]
+            Pages["Páginas App Router (/catalogo, /imoveis/[id], /favoritos, /visitas, /mensagens, /avaliacoes, /proprietario, /admin, /conta, /login, /cadastro)"]
+            Components["Componentes UI (Navbar, PropertyCard, LocationMap, LocationPicker, Modal)"]
+            ClientLib["Utilitários & Sessão (api.ts, useUser.ts, locations.ts, property-specifications.ts)"]
+            Pages --> Components
+            Pages --> ClientLib
         end
 
-        Common -. "Protege rotas e injeta usuário" .-> CoreModules
-        Entities["Camada de Entidades TypeORM (User, Property, Room, Favorite, Visit, Conversation, Message, Stay, Review, Report)"]
-        CoreModules --> Entities
+        subgraph Backend["Container Backend (:3002 -> :3001) — NestJS 10 Modular"]
+            Common["Módulo Comum (AuthGuard JWT, @Roles RBAC, @CurrentUser, CORS Policy)"]
+
+            subgraph CoreModules["Módulos de Domínio (AppModule)"]
+                AuthMod["AuthModule (/api/auth)"]
+                PropMod["PropertiesModule (/api/rooms, /api/properties, /api/locations)"]
+                FavMod["FavoritesModule (/api/favorites)"]
+                VisitMod["VisitsModule (/api/visits)"]
+                MessagesMod["MessagesModule (/api/conversations + ChatGateway WS)"]
+                StayMod["StaysModule (/api/stays, /api/reviews, /api/students)"]
+                UploadMod["UploadsModule (/api/uploads, /files/*)"]
+                AdminMod["AdminModule (/api/admin, /api/reports)"]
+            end
+
+            Common -. "Protege rotas e injeta usuário" .-> CoreModules
+            Entities["Camada de Entidades TypeORM (User, Property, Room, Favorite, Visit, Conversation, Message, Stay, Review, Report)"]
+            CoreModules --> Entities
+        end
+
+        subgraph Data["Containers de Dados & Volumes"]
+            PG[("PostgreSQL 16 + PostGIS 3.4 (:5432)")]
+            Redis[("Redis 7 (:6380)")]
+            PublicFS["Volume uploads/public (Fotos de imóveis e avatares)"]
+            PrivateFS["Volume uploads/private (Documentos restritos ao ADMIN)"]
+        end
     end
 
-    subgraph Data["Camada de Dados & Infraestrutura"]
-        PG[("PostgreSQL 16 + PostGIS 3.4")]
-        Redis[("Redis 7 (Cache / Sessão)")]
-        PublicFS["uploads/public (Fotos de imóveis e avatares)"]
-        PrivateFS["uploads/private (Documentos restritos ao ADMIN)"]
-        Nominatim["Nominatim OSM (Geocoding externo)"]
-    end
+    Nominatim["Nominatim OSM (Geocoding externo)"]
 
+    User -- "HTTP :3000" --> Client
+    Client -- "REST JSON (:3002/api/*)" --> Common
+    Client -- "WebSocket (Socket.io)" --> MessagesMod
     Entities --> PG
     PropMod -. "Cache / Consultas" .-> Redis
     PropMod -. "Geocoding Quixadá" .-> Nominatim
