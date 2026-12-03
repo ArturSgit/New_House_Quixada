@@ -48,6 +48,7 @@ Anúncios auditados · Chat em tempo real · Avaliações bidirecionais · Filtr
 11. [📄 Especificação de Requisitos](#-especificação-de-requisitos)
 12. [🧪 Testes Automatizados (Cypress & Selenium)](#-testes-automatizados-cypress--selenium)
 13. [☁️ Deploy em VPS com Docker & Uso em Produção](#️-deploy-em-vps-com-docker--uso-em-produção)
+14. [✅ Validação com Usuários Reais](#-validação-com-usuários-reais)
 
 ---
 
@@ -1018,6 +1019,20 @@ npx cypress run --browser chrome \
 ```
 
 > 📄 Relatório detalhado dos testes contra a aplicação em deploy: [RELATORIO_TESTES_DEPLOY.md](docs/RELATORIO_TESTES_DEPLOY.md).
+
+---
+
+## ✅ Validação com Usuários Reais
+
+O sistema publicado em produção (`http://18.119.248.184:3000`) foi validado na prática com **15 participantes** por meio de formulário estruturado de 11 perguntas:
+
+- **Estudantes universitários** das quatro instituições de Quixadá: **UFC (Campus Quixadá)**, **UECE (FECLESC)**, **IFCE (Campus Quixadá)** e **Unicatólica**;
+- **2 proprietários de casas** em Quixadá, avaliando o cadastro de imóveis e controle de disponibilidade;
+- **Validação do módulo de Administração (`/admin`)**, testando aprovação de documentos, moderação de anúncios e denúncias.
+
+**Principais resultados:** **100%** consideraram a página do imóvel clara e o sistema **muito melhor** que grupos de WhatsApp/redes sociais; **93,3%** afirmaram sentir muita segurança contra golpes e **93,3%** recomendariam a plataforma com certeza.
+
+> 📄 Relatório completo com todas as perguntas e percentuais: [RELATORIO_VALIDACAO.md](docs/RELATORIO_VALIDACAO.md).
 
 ---
 
